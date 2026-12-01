@@ -62,7 +62,7 @@ def new_session(mailbox=None):
         raise RuntimeError("Lumen is not configured")
     lm = LM(cache=False, tag="private-web")
     config = AgentConfig(max_turns=6, token_budget=32_000)
-    tools = outlook_tools(lambda: mailbox[0]) if mailbox else (
+    tools = outlook_tools(lambda: mailbox[0], LM(cache=False, tag="private-web/outlook-digest")) if mailbox else (
         [] if outlook_configured() else list(archive_tools())
     )
     return run_agent_session(lm, tools, config)
