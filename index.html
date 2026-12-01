@@ -10,6 +10,8 @@
   #messages p { white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid #d6dce6; padding-bottom: 1rem; }
   .activity { margin: 1.25rem 0; padding: .8rem 1rem; border: 1px solid #d6dce6; border-radius: .5rem; }
   .activity li { margin: .25rem 0; }
+  .activity li details { margin: .25rem 0 .5rem; color: #475569; }
+  .activity li details div { overflow-wrap: anywhere; }
 </style>
 <main>
   <h1>Cardinal Agent</h1>
@@ -88,8 +90,23 @@
             steps.append(row);
             return record;
           }
-          if (record.type !== 'step') continue;
           const key = JSON.stringify([record.turn, record.label]);
+          if (record.type === 'tool_detail') {
+            const row = rows.get(key);
+            if (!row) continue;
+            const details = document.createElement('details');
+            const title = document.createElement('summary');
+            title.textContent = 'Tool details';
+            details.append(title);
+            for (const fact of record.details) {
+              const line = document.createElement('div');
+              line.textContent = fact;
+              details.append(line);
+            }
+            row.append(details);
+            continue;
+          }
+          if (record.type !== 'step') continue;
           const row = rows.get(key) ?? document.createElement('li');
           if (!rows.has(key)) { rows.set(key, row); steps.append(row); }
           const prefix = record.turn ? 'Turn ' + record.turn + ' · ' : '';

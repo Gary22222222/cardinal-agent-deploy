@@ -209,6 +209,32 @@ class Handler(BaseHTTPRequestHandler):
             "status": status, "turn": turn,
         })
 
+    def stream_tool_result(self, call, result, turn):
+        label = STEP_NAMES.get(call.name, "Tool call")
+        details = []
+        if call.name == "search_emails" and isinstance(call.args.get("query"), str):
+            details.append("Query: " + call.args["query"][:200])
+        if call.name == "daily_digest" and isinstance(call.args.get("date"), str):
+            details.append("Date: " + call.args["date"][:10])
+        if result.status == "ok":
+            if call.name in {"search_emails", "read_email"}:
+                try:
+                    data = json.loads(result.content)
+                except (ValueError, TypeError):
+                    data = None
+                if call.name == "search_emails" and isinstance(data, list):
+                    details.append(f"Returned {len(data)} email(s)")
+                    details.extend(str(item.get("subject") or "(No subject)")[:120]
+                                   for item in data[:3] if isinstance(item, dict))
+                if call.name == "read_email" and isinstance(data, dict):
+                    details.append("Subject: " + str(data.get("subject") or "(No subject)")[:120])
+                    if data.get("truncated"):
+                        details.append("Body preview was truncated.")
+            elif call.name == "daily_digest" and result.content.startswith("Outlook inbox"):
+                details.append(result.content.splitlines()[0][:240])
+        if details:
+            self.stream_event({"type": "tool_detail", "turn": turn, "label": label, "details": details})
+
     def do_GET(self):
         url = urlsplit(self.path)
         if url.path == "/health":
@@ -282,7 +308,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("Accept") == "application/x-ndjson":
                 self.start_stream(session_id)
                 streaming = True
-                result = session.send(message.strip(), on_step=self.stream_step, reserve_answer_turn=bool(mailbox))
+                result = session.send(
+                    message.strip(), on_step=self.stream_step, on_tool_result=self.stream_tool_result,
+                    reserve_answer_turn=bool(mailbox),
+                )
             else:
                 result = session.send(message.strip(), reserve_answer_turn=bool(mailbox))
         except (BrokenPipeError, ConnectionResetError):

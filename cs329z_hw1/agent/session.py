@@ -72,7 +72,7 @@ class AgentSession:
             raise ValueError("Mode must be 'confirm' or 'auto'.")
         self._mode = mode
 
-    def send(self, user_message: str, *, on_step=None, reserve_answer_turn: bool = False) -> AgentResult:
+    def send(self, user_message: str, *, on_step=None, on_tool_result=None, reserve_answer_turn: bool = False) -> AgentResult:
         """Continue the conversation until an answer or a limit is reached."""
         self.transcript.append({"type": "user", "content": user_message})
         current = {"role": "user", "content": user_message}
@@ -176,6 +176,8 @@ class AgentSession:
                 result = self._execute(call)
                 if on_step is not None:
                     on_step(call.name, result.status, turn + 1)
+                if on_tool_result is not None:
+                    on_tool_result(call, result, turn + 1)
                 if self._trace is not None:
                     self._trace.tool(call.name, result, (perf_counter() - started) * 1000)
                 if call.name == "remember" and result.status == "ok":
