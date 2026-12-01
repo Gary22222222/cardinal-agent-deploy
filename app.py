@@ -2,6 +2,7 @@
 
 from collections import OrderedDict
 from base64 import b64encode, urlsafe_b64encode
+from datetime import date
 from functools import lru_cache
 from hashlib import sha256
 from http.cookies import SimpleCookie
@@ -195,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return
-        if self.path not in {"/chat", "/outlook/disconnect"}:
+        if self.path not in {"/chat", "/outlook/disconnect", "/outlook/digest"}:
             self.reply(404, {"error": "Not found."})
             return
         if self.headers.get_content_type() != "application/json":
@@ -213,11 +214,18 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             if not isinstance(payload, dict):
                 raise ValueError("Expected an object")
+            if self.path == "/outlook/digest":
+                day = payload.get("date")
+                if not isinstance(day, str) or date.fromisoformat(day).isoformat() != day:
+                    raise ValueError("Invalid date")
+                self.send_digest(day)
+                return
             message = payload.get("message")
             if not isinstance(message, str) or not 0 < len(message.strip()) <= 2000:
                 raise ValueError("Invalid message")
         except (ValueError, UnicodeError):
-            self.reply(400, {"error": "Enter a message between 1 and 2,000 characters."})
+            error = "Select a valid UTC date." if self.path == "/outlook/digest" else "Enter a message between 1 and 2,000 characters."
+            self.reply(400, {"error": error})
             return
 
         session_id = self.cookie("cardinal")
@@ -242,6 +250,21 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(503, {"error": "The agent is unavailable. Check the model configuration."})
             return
         self.reply(200, {"text": result.text, "status": result.status}, session_id)
+
+    def send_digest(self, day):
+        mailbox = self.mailbox()
+        if not mailbox:
+            self.reply(409, {"error": "Connect Outlook to generate a digest."})
+            return
+        try:
+            lm = LM(cache=False, tag="private-web/outlook-digest")
+            tools = outlook_tools(lambda: mailbox[0], lm)
+            digest = next(tool for tool in tools if tool.name == "daily_digest")
+            text = digest.fn(date=day)
+        except Exception:
+            self.reply(503, {"error": "Could not generate the digest. Check Outlook and model configuration."})
+            return
+        self.reply(200, {"text": text})
 
 
 if __name__ == "__main__":

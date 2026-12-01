@@ -17,8 +17,15 @@
     <a id="connect-outlook" href="/outlook/connect">Connect Outlook</a>
     <button type="button" id="disconnect-outlook" hidden>Disconnect Outlook</button>
   </section>
+  <form id="digest-form" hidden>
+    <label for="digest-date">Digest date (UTC)</label>
+    <input type="date" id="digest-date" required>
+    <button type="submit">Generate daily digest</button>
+    <p id="digest-status" role="status"></p>
+    <div id="digest-result" aria-live="polite" style="white-space: pre-wrap"></div>
+  </form>
   <div id="messages" role="log" aria-label="Conversation"></div>
-  <form>
+  <form id="chat-form">
     <label for="message">Message</label>
     <textarea id="message" maxlength="2000" required></textarea>
     <button type="submit">Send</button>
@@ -27,7 +34,7 @@
   <p id="status" role="status"></p>
 </main>
 <script>
-  const form = document.querySelector('form');
+  const form = document.querySelector('#chat-form');
   const messages = document.querySelector('#messages');
   const message = document.querySelector('#message');
   const status = document.querySelector('#status');
@@ -35,6 +42,32 @@
   let restart = true;
   const connect = document.querySelector('#connect-outlook');
   const disconnect = document.querySelector('#disconnect-outlook');
+  const digestForm = document.querySelector('#digest-form');
+  const digestDate = document.querySelector('#digest-date');
+  digestDate.value = new Date().toISOString().slice(0, 10);
+  digestForm.onsubmit = async (event) => {
+    event.preventDefault();
+    const button = digestForm.querySelector('button');
+    const digestStatus = document.querySelector('#digest-status');
+    const output = document.querySelector('#digest-result');
+    button.disabled = true;
+    digestStatus.textContent = 'Generating digest…';
+    output.textContent = '';
+    try {
+      const response = await fetch('/outlook/digest', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: digestDate.value }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      output.textContent = result.text;
+      digestStatus.textContent = '';
+    } catch (error) {
+      digestStatus.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
   async function updateOutlook() {
     const response = await fetch('/outlook/status');
     if (!response.ok) return;
@@ -42,6 +75,7 @@
     document.querySelector('#outlook').hidden = !data.configured;
     connect.hidden = data.connected;
     disconnect.hidden = !data.connected;
+    digestForm.hidden = !data.connected;
     document.querySelector('#mailbox-status').textContent = data.connected
       ? 'Outlook connected.'
       : new URLSearchParams(location.search).has('outlook')
