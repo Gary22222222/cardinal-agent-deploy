@@ -8,8 +8,8 @@
   textarea { box-sizing: border-box; width: 100%; min-height: 5rem; padding: .7rem; font: inherit; }
   button { margin-top: .6rem; padding: .5rem .9rem; font: inherit; }
   #messages p { white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid #d6dce6; padding-bottom: 1rem; }
-  #activity { margin: 1.25rem 0; padding: .8rem 1rem; border: 1px solid #d6dce6; border-radius: .5rem; }
-  #activity li { margin: .25rem 0; }
+  .activity { margin: 1.25rem 0; padding: .8rem 1rem; border: 1px solid #d6dce6; border-radius: .5rem; }
+  .activity li { margin: .25rem 0; }
 </style>
 <main>
   <h1>Cardinal Agent</h1>
@@ -26,10 +26,7 @@
     <p id="digest-status" role="status"></p>
     <div id="digest-result" aria-live="polite" style="white-space: pre-wrap"></div>
   </form>
-  <details id="activity" open hidden>
-    <summary>Execution steps</summary>
-    <ol id="steps" aria-live="polite"></ol>
-  </details>
+  <div id="digest-activity"></div>
   <div id="messages" role="log" aria-label="Conversation"></div>
   <form id="chat-form">
     <label for="message">Message</label>
@@ -50,13 +47,17 @@
   const disconnect = document.querySelector('#disconnect-outlook');
   const digestForm = document.querySelector('#digest-form');
   const digestDate = document.querySelector('#digest-date');
-  const activity = document.querySelector('#activity');
-  const steps = document.querySelector('#steps');
   let busy = false;
-  async function runWithSteps(path, payload) {
-    steps.replaceChildren();
-    activity.hidden = false;
+  async function runWithSteps(path, payload, container) {
+    const activity = document.createElement('details');
+    activity.className = 'activity';
     activity.open = true;
+    const summary = document.createElement('summary');
+    summary.textContent = 'Execution steps';
+    const steps = document.createElement('ol');
+    steps.setAttribute('aria-live', 'polite');
+    activity.append(summary, steps);
+    container.append(activity);
     const rows = new Map();
     const response = await fetch(path, {
       method: 'POST',
@@ -65,7 +66,7 @@
     });
     if (!response.ok) throw new Error((await response.json()).error);
     if (!response.headers.get('Content-Type')?.includes('application/x-ndjson')) {
-      activity.hidden = true;
+      activity.remove();
       return response.json();
     }
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -118,7 +119,9 @@
     digestStatus.textContent = 'Generating digest…';
     output.textContent = '';
     try {
-      const result = await runWithSteps('/outlook/digest', { date: digestDate.value });
+      const digestActivity = document.querySelector('#digest-activity');
+      digestActivity.replaceChildren();
+      const result = await runWithSteps('/outlook/digest', { date: digestDate.value }, digestActivity);
       output.textContent = result.text;
       digestStatus.textContent = '';
     } catch (error) {
@@ -149,17 +152,15 @@
     if (response.ok) location.replace('/');
   };
   updateOutlook().catch(() => {});
-  function append(text) {
+  function append(container, text) {
     const row = document.createElement('p');
     row.textContent = text;
-    messages.append(row);
+    container.append(row);
   }
   document.querySelector('#restart').onclick = () => {
     if (busy) return;
     restart = true;
     messages.replaceChildren();
-    steps.replaceChildren();
-    activity.hidden = true;
     status.textContent = '';
     message.focus();
   };
@@ -170,15 +171,18 @@
     busy = true;
     buttons.forEach(button => { button.disabled = true; });
     status.textContent = 'Waiting for Cardinal…';
+    const turn = document.createElement('article');
+    messages.append(turn);
+    append(turn, 'You: ' + text);
     try {
-      const result = await runWithSteps('/chat', { message: text, restart });
-      append('You: ' + text);
-      append('Cardinal: ' + result.text);
+      const result = await runWithSteps('/chat', { message: text, restart }, turn);
+      append(turn, 'Cardinal: ' + result.text);
       status.textContent = result.status === 'done' ? '' : 'Stopped: ' + result.status;
       message.value = '';
       restart = false;
     } catch (error) {
       status.textContent = error.message;
+      append(turn, 'Request failed: ' + error.message);
     } finally {
       busy = false;
       buttons.forEach(button => { button.disabled = false; });
