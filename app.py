@@ -31,6 +31,17 @@ PENDING = OrderedDict()
 MICROSOFT = "https://login.microsoftonline.com/common/oauth2/v2.0/"
 MAIL_SCOPE = "https://graph.microsoft.com/Mail.Read"
 REDIRECT = "https://cardinal-agent-deploy.onrender.com/outlook/callback"
+STEP_NAMES = {
+    "model": "Model call",
+    "search_emails": "Search emails",
+    "read_email": "Read email",
+    "email_qa": "Answer from emails",
+    "daily_digest": "Generate daily digest",
+    "search_docs": "Search documents",
+    "read_doc": "Read document",
+    "outlook_fetch": "Fetch Outlook inbox previews",
+    "digest_summary": "Classify emails and write summary",
+}
 
 
 def outlook_configured():
@@ -176,6 +187,28 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, status, payload, cookie=None):
         self.send_bytes(status, json.dumps(payload).encode(), "application/json", cookie)
 
+    def start_stream(self, cookie=None):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store, no-transform")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Connection", "close")
+        if cookie:
+            self.send_header("Set-Cookie", f"cardinal={cookie}; Path=/; HttpOnly; SameSite=Strict"
+                             + ("; Secure" if os.environ.get("SPACE_ID") or os.environ.get("RENDER") else ""))
+        self.end_headers()
+        self.close_connection = True
+
+    def stream_event(self, event):
+        self.wfile.write(json.dumps(event).encode() + b"\n")
+        self.wfile.flush()
+
+    def stream_step(self, name, status, turn=None):
+        self.stream_event({
+            "type": "step", "label": STEP_NAMES.get(name, "Tool call"),
+            "status": status, "turn": turn,
+        })
+
     def do_GET(self):
         url = urlsplit(self.path)
         if url.path == "/health":
@@ -233,6 +266,7 @@ class Handler(BaseHTTPRequestHandler):
         mailbox_key = self.cookie("outlook") if mailbox else None
         if payload.get("restart") is True:
             SESSIONS.pop(session_id, None)
+        streaming = False
         try:
             if session_id in SESSIONS and SESSIONS[session_id][2] != mailbox_key:
                 SESSIONS.pop(session_id)
@@ -245,10 +279,22 @@ class Handler(BaseHTTPRequestHandler):
                 return
             remember(SESSIONS, session_id, (session, turns + 1, mailbox_key))
             start = len(session.transcript)
-            result = session.send(message.strip())
+            if self.headers.get("Accept") == "application/x-ndjson":
+                self.start_stream(session_id)
+                streaming = True
+                result = session.send(message.strip(), on_step=self.stream_step)
+            else:
+                result = session.send(message.strip())
+        except (BrokenPipeError, ConnectionResetError):
+            SESSIONS.pop(session_id, None)
+            return
         except Exception:
             SESSIONS.pop(session_id, None)
-            self.reply(503, {"error": "The agent is unavailable. Check the model configuration."})
+            error = {"error": "The agent is unavailable. Check the model configuration."}
+            if streaming:
+                self.stream_event({"type": "error", **error})
+            else:
+                self.reply(503, error)
             return
         text = result.text
         if result.status == "max_turns" and mailbox:
@@ -260,22 +306,38 @@ class Handler(BaseHTTPRequestHandler):
                 "For a daily summary, use Generate daily digest. "
                 "For a specific question, include an email subject, reference number, or date."
             )
-        self.reply(200, {"text": text, "status": result.status}, session_id)
+        answer = {"text": text, "status": result.status}
+        if streaming:
+            self.stream_event({"type": "result", **answer})
+        else:
+            self.reply(200, answer, session_id)
 
     def send_digest(self, day):
         mailbox = self.mailbox()
         if not mailbox:
             self.reply(409, {"error": "Connect Outlook to generate a digest."})
             return
+        streaming = self.headers.get("Accept") == "application/x-ndjson"
+        if streaming:
+            self.start_stream()
         try:
             lm = LM(cache=False, tag="private-web/outlook-digest")
-            tools = outlook_tools(lambda: mailbox[0], lm)
+            tools = outlook_tools(lambda: mailbox[0], lm, on_step=self.stream_step if streaming else None)
             digest = next(tool for tool in tools if tool.name == "daily_digest")
             text = digest.fn(date=day)
-        except Exception:
-            self.reply(503, {"error": "Could not generate the digest. Check Outlook and model configuration."})
+        except (BrokenPipeError, ConnectionResetError):
             return
-        self.reply(200, {"text": text})
+        except Exception:
+            error = {"error": "Could not generate the digest. Check Outlook and model configuration."}
+            if streaming:
+                self.stream_event({"type": "error", **error})
+            else:
+                self.reply(503, error)
+            return
+        if streaming:
+            self.stream_event({"type": "result", "text": text, "status": "done"})
+        else:
+            self.reply(200, {"text": text})
 
 
 if __name__ == "__main__":

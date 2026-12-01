@@ -17,7 +17,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable):
+def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_step=None):
     """Bind tools to one browser user's delegated access token."""
     opener = build_opener(NoRedirect())
 
@@ -81,12 +81,16 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable):
         day = date.fromisoformat(date_string)
         next_day = day + timedelta(days=1)
         limit = 20
+        if on_step is not None:
+            on_step("outlook_fetch", "running")
         results = get("mailFolders/inbox/messages", {
             "$filter": f"receivedDateTime ge {day}T00:00:00Z and receivedDateTime lt {next_day}T00:00:00Z",
             "$orderby": "receivedDateTime desc",
             "$select": "id,conversationId,subject,receivedDateTime,from,toRecipients,bodyPreview",
             "$top": limit,
         })
+        if on_step is not None:
+            on_step("outlook_fetch", "ok")
         items = results.get("value", [])
         emails = [
             {
@@ -106,7 +110,11 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable):
         scope = f"Outlook inbox · {day} (UTC) · {len(emails)} message previews."
         if results.get("@odata.nextLink") or len(items) > limit:
             scope += " Outlook has additional results for this date that were excluded."
+        if on_step is not None:
+            on_step("digest_summary", "running")
         digest = summarize_day(emails, digest_lm)
+        if on_step is not None:
+            on_step("digest_summary", "ok")
         return f"{scope}\n\n{digest}"
 
     return [

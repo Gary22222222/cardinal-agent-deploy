@@ -72,7 +72,7 @@ class AgentSession:
             raise ValueError("Mode must be 'confirm' or 'auto'.")
         self._mode = mode
 
-    def send(self, user_message: str) -> AgentResult:
+    def send(self, user_message: str, *, on_step=None) -> AgentResult:
         """Continue the conversation until an answer or a limit is reached."""
         self.transcript.append({"type": "user", "content": user_message})
         current = {"role": "user", "content": user_message}
@@ -114,6 +114,8 @@ class AgentSession:
             spent += count_message_tokens(messages)
             started = perf_counter() if self._trace is not None else 0.0
             cached_before = getattr(self._lm, "cached_calls", None) if self._trace is not None else None
+            if on_step is not None:
+                on_step("model", "running", turn + 1)
             try:
                 reply = self._lm(messages)
             except OutputTruncated as exc:
@@ -121,6 +123,8 @@ class AgentSession:
                 parsed = ParsedResponse(text=reply, error="The model reply was truncated.")
             else:
                 parsed = parse_response(reply, allow_flat=self._allow_flat_calls)
+            if on_step is not None:
+                on_step("model", "invalid" if parsed.error else "ok", turn + 1)
             if self._trace is not None:
                 self._trace.emit(
                     "model", status="invalid" if parsed.error else "ok",
@@ -157,7 +161,11 @@ class AgentSession:
                     {"type": "tool_call", "name": call.name, "args": deepcopy(call.args)}
                 )
                 started = perf_counter() if self._trace is not None else 0.0
+                if on_step is not None:
+                    on_step(call.name, "running", turn + 1)
                 result = self._execute(call)
+                if on_step is not None:
+                    on_step(call.name, result.status, turn + 1)
                 if self._trace is not None:
                     self._trace.tool(call.name, result, (perf_counter() - started) * 1000)
                 if call.name == "remember" and result.status == "ok":

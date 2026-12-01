@@ -8,6 +8,8 @@
   textarea { box-sizing: border-box; width: 100%; min-height: 5rem; padding: .7rem; font: inherit; }
   button { margin-top: .6rem; padding: .5rem .9rem; font: inherit; }
   #messages p { white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid #d6dce6; padding-bottom: 1rem; }
+  #activity { margin: 1.25rem 0; padding: .8rem 1rem; border: 1px solid #d6dce6; border-radius: .5rem; }
+  #activity li { margin: .25rem 0; }
 </style>
 <main>
   <h1>Cardinal Agent</h1>
@@ -24,6 +26,10 @@
     <p id="digest-status" role="status"></p>
     <div id="digest-result" aria-live="polite" style="white-space: pre-wrap"></div>
   </form>
+  <details id="activity" open hidden>
+    <summary>Execution steps</summary>
+    <ol id="steps" aria-live="polite"></ol>
+  </details>
   <div id="messages" role="log" aria-label="Conversation"></div>
   <form id="chat-form">
     <label for="message">Message</label>
@@ -44,9 +50,67 @@
   const disconnect = document.querySelector('#disconnect-outlook');
   const digestForm = document.querySelector('#digest-form');
   const digestDate = document.querySelector('#digest-date');
+  const activity = document.querySelector('#activity');
+  const steps = document.querySelector('#steps');
+  let busy = false;
+  async function runWithSteps(path, payload) {
+    steps.replaceChildren();
+    activity.hidden = false;
+    activity.open = true;
+    const rows = new Map();
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) throw new Error((await response.json()).error);
+    if (!response.headers.get('Content-Type')?.includes('application/x-ndjson')) {
+      activity.hidden = true;
+      return response.json();
+    }
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let pending = '';
+    try {
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) throw new Error('The execution stream ended before a result arrived.');
+        pending += chunk.value;
+        const lines = pending.split('\n');
+        pending = lines.pop();
+        for (const line of lines) {
+          if (!line) continue;
+          const record = JSON.parse(line);
+          if (record.type === 'error') throw new Error(record.error);
+          if (record.type === 'result') {
+            const row = document.createElement('li');
+            row.textContent = record.status === 'done' ? 'Completed' : 'Stopped: ' + record.status;
+            steps.append(row);
+            return record;
+          }
+          if (record.type !== 'step') continue;
+          const key = JSON.stringify([record.turn, record.label]);
+          const row = rows.get(key) ?? document.createElement('li');
+          if (!rows.has(key)) { rows.set(key, row); steps.append(row); }
+          const prefix = record.turn ? 'Turn ' + record.turn + ' · ' : '';
+          const state = { running: 'Running…', ok: 'Done', invalid: 'Invalid reply', tool_error: 'Tool error',
+            invalid_args: 'Invalid arguments', unknown_tool: 'Unknown tool', denied: 'Denied' };
+          row.textContent = prefix + record.label + ' · ' + (state[record.status] ?? record.status);
+        }
+      }
+    } catch (error) {
+      const row = document.createElement('li');
+      row.textContent = 'Execution stopped before completion.';
+      steps.append(row);
+      throw error;
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+  }
   digestDate.value = new Date().toISOString().slice(0, 10);
   digestForm.onsubmit = async (event) => {
     event.preventDefault();
+    if (busy) return;
+    busy = true;
     const button = digestForm.querySelector('button');
     const digestStatus = document.querySelector('#digest-status');
     const output = document.querySelector('#digest-result');
@@ -54,18 +118,14 @@
     digestStatus.textContent = 'Generating digest…';
     output.textContent = '';
     try {
-      const response = await fetch('/outlook/digest', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: digestDate.value }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      const result = await runWithSteps('/outlook/digest', { date: digestDate.value });
       output.textContent = result.text;
       digestStatus.textContent = '';
     } catch (error) {
       digestStatus.textContent = error.message;
     } finally {
       button.disabled = false;
+      busy = false;
     }
   };
   async function updateOutlook() {
@@ -95,25 +155,23 @@
     messages.append(row);
   }
   document.querySelector('#restart').onclick = () => {
+    if (busy) return;
     restart = true;
     messages.replaceChildren();
+    steps.replaceChildren();
+    activity.hidden = true;
     status.textContent = '';
     message.focus();
   };
   form.onsubmit = async (event) => {
     event.preventDefault();
     const text = message.value.trim();
-    if (!text) return;
+    if (!text || busy) return;
+    busy = true;
     buttons.forEach(button => { button.disabled = true; });
     status.textContent = 'Waiting for Cardinal…';
     try {
-      const response = await fetch('/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, restart }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      const result = await runWithSteps('/chat', { message: text, restart });
       append('You: ' + text);
       append('Cardinal: ' + result.text);
       status.textContent = result.status === 'done' ? '' : 'Stopped: ' + result.status;
@@ -122,6 +180,7 @@
     } catch (error) {
       status.textContent = error.message;
     } finally {
+      busy = false;
       buttons.forEach(button => { button.disabled = false; });
       message.focus();
     }
