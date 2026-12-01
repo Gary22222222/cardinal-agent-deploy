@@ -8,6 +8,11 @@
   textarea { box-sizing: border-box; width: 100%; min-height: 5rem; padding: .7rem; font: inherit; }
   button { margin-top: .6rem; padding: .5rem .9rem; font: inherit; }
   #messages p { white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid #d6dce6; padding-bottom: 1rem; }
+  #messages .answer { margin: 1rem 0; padding: 1rem 1.2rem; border: 1px solid #d6dce6; border-radius: .5rem; overflow-wrap: anywhere; }
+  #messages .answer p { margin: .5rem 0; padding: 0; border: 0; }
+  .answer h3 { margin: 1rem 0 .35rem; font-size: 1.05rem; }
+  .answer ul, .answer ol { margin: .4rem 0; padding-left: 1.3rem; }
+  .answer li + li { margin-top: .35rem; }
   .activity { margin: 1.25rem 0; padding: .8rem 1rem; border: 1px solid #d6dce6; border-radius: .5rem; }
   .activity li { margin: .25rem 0; }
   .activity li details { margin: .25rem 0 .5rem; color: #475569; }
@@ -139,6 +144,60 @@
     row.textContent = text;
     container.append(row);
   }
+  function appendInline(node, text) {
+    for (const part of text.split(/(\*\*[^*]+\*\*)/g)) {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        const strong = document.createElement('strong');
+        strong.textContent = part.slice(2, -2);
+        node.append(strong);
+      } else {
+        node.append(document.createTextNode(part));
+      }
+    }
+  }
+  function appendAnswer(turn, text) {
+    const answer = document.createElement('section');
+    answer.className = 'answer';
+    answer.setAttribute('aria-label', 'Cardinal answer');
+    const label = document.createElement('strong');
+    label.textContent = 'Cardinal';
+    answer.append(label);
+    const lines = text.trim().split(/\r?\n/);
+    const heading = /^(?:#{1,6}\s+(.+)|\*\*([^*]+)\*\*)$/;
+    let list = null;
+    for (const [index, source] of lines.entries()) {
+      const line = source.trim();
+      if (!line) { list = null; continue; }
+      const title = heading.exec(line);
+      if (title) {
+        list = null;
+        const next = lines.slice(index + 1).find((item) => item.trim());
+        if (!next || heading.test(next.trim())) continue;
+        const node = document.createElement('h3');
+        appendInline(node, title[1] ?? title[2]);
+        answer.append(node);
+        continue;
+      }
+      const bullet = /^(?:[-*+]\s+|(\d+)[.)]\s+)(.+)$/.exec(line);
+      if (bullet) {
+        const tag = bullet[1] ? 'ol' : 'ul';
+        if (list?.localName !== tag) {
+          list = document.createElement(tag);
+          if (bullet[1]) list.start = Number(bullet[1]);
+          answer.append(list);
+        }
+        const item = document.createElement('li');
+        appendInline(item, bullet[2]);
+        list.append(item);
+      } else {
+        list = null;
+        const paragraph = document.createElement('p');
+        appendInline(paragraph, line);
+        answer.append(paragraph);
+      }
+    }
+    turn.append(answer);
+  }
   document.querySelector('#restart').onclick = () => {
     if (busy) return;
     restart = true;
@@ -165,7 +224,7 @@
     append(turn, 'You: ' + text);
     try {
       const result = await runWithSteps('/chat', { message: text, restart }, turn);
-      append(turn, 'Cardinal: ' + result.text);
+      appendAnswer(turn, result.text);
       status.textContent = result.status === 'done' ? '' : 'Stopped: ' + result.status;
       if (!result.preserve_session) restart = false;
     } catch (error) {
