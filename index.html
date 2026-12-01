@@ -153,9 +153,11 @@
   });
   form.onsubmit = async (event) => {
     event.preventDefault();
-    const text = message.value.trim();
+    const draft = message.value;
+    const text = draft.trim();
     if (!text || busy) return;
     busy = true;
+    message.value = '';
     buttons.forEach(button => { button.disabled = true; });
     status.textContent = 'Waiting for Cardinal…';
     const turn = document.createElement('article');
@@ -165,9 +167,9 @@
       const result = await runWithSteps('/chat', { message: text, restart }, turn);
       append(turn, 'Cardinal: ' + result.text);
       status.textContent = result.status === 'done' ? '' : 'Stopped: ' + result.status;
-      message.value = '';
       if (!result.preserve_session) restart = false;
     } catch (error) {
+      if (!message.value) message.value = draft;
       status.textContent = error.message;
       append(turn, 'Request failed: ' + error.message);
     } finally {
