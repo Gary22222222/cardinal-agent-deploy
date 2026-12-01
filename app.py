@@ -62,7 +62,7 @@ def new_session(mailbox=None):
     ):
         raise RuntimeError("Lumen is not configured")
     lm = LM(cache=False, tag="private-web")
-    config = AgentConfig(max_turns=6, token_budget=32_000)
+    config = AgentConfig(max_turns=8 if mailbox else 6, token_budget=32_000)
     tools = outlook_tools(lambda: mailbox[0], LM(cache=False, tag="private-web/outlook-digest")) if mailbox else (
         [] if outlook_configured() else list(archive_tools())
     )
@@ -244,12 +244,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(409, {"error": "Start a new conversation to continue."})
                 return
             remember(SESSIONS, session_id, (session, turns + 1, mailbox_key))
+            start = len(session.transcript)
             result = session.send(message.strip())
         except Exception:
             SESSIONS.pop(session_id, None)
             self.reply(503, {"error": "The agent is unavailable. Check the model configuration."})
             return
-        self.reply(200, {"text": result.text, "status": result.status}, session_id)
+        text = result.text
+        if result.status == "max_turns" and mailbox:
+            events = result.transcript[start:]
+            calls = sum(event["type"] == "assistant" for event in events)
+            observations = sum(event["type"] == "tool_result" for event in events)
+            text = (
+                f"Chat stopped after {calls} model calls and {observations} tool results. "
+                "For a daily summary, use Generate daily digest. "
+                "For a specific question, include an email subject, reference number, or date."
+            )
+        self.reply(200, {"text": text, "status": result.status}, session_id)
 
     def send_digest(self, day):
         mailbox = self.mailbox()
