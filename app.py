@@ -1,14 +1,20 @@
 """Small private web entry point for the original Cardinal session."""
 
 from collections import OrderedDict
-from base64 import b64encode
+from base64 import b64encode, urlsafe_b64encode
 from functools import lru_cache
+from hashlib import sha256
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
 from pathlib import Path
 from secrets import compare_digest, token_urlsafe
+from time import monotonic
+from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.request import Request, build_opener
+
+from outlook import NoRedirect, outlook_tools
 
 from cs329z_hw1.adapters import run_agent_session
 from cs329z_hw1.agent.cardinal_tools import session_tools
@@ -19,6 +25,22 @@ from cs329z_hw1.types import AgentConfig
 
 PAGE = Path(__file__).with_name("index.html").read_bytes()
 SESSIONS = OrderedDict()
+MAILBOXES = OrderedDict()
+PENDING = OrderedDict()
+MICROSOFT = "https://login.microsoftonline.com/common/oauth2/v2.0/"
+MAIL_SCOPE = "https://graph.microsoft.com/Mail.Read"
+REDIRECT = "https://cardinal-agent-deploy.onrender.com/outlook/callback"
+
+
+def outlook_configured():
+    return bool(os.environ.get("OUTLOOK_CLIENT_ID") and os.environ.get("OUTLOOK_CLIENT_SECRET"))
+
+
+def remember(records, key, value):
+    records[key] = value
+    records.move_to_end(key)
+    if len(records) > 16:
+        records.popitem(last=False)
 
 
 @lru_cache(maxsize=1)
@@ -33,17 +55,96 @@ def archive_tools():
     return tuple(tool for tool in session_tools(lm, None, AgentConfig()) if tool.name in enabled)
 
 
-def new_session():
+def new_session(mailbox=None):
     if not os.environ.get("LUMEN_API_KEY") or not (
         os.environ.get("LUMEN_MODEL") or os.environ.get("LUMEN_GRADING_MODEL")
     ):
         raise RuntimeError("Lumen is not configured")
     lm = LM(cache=False, tag="private-web")
     config = AgentConfig(max_turns=6, token_budget=32_000)
-    return run_agent_session(lm, list(archive_tools()), config)
+    tools = outlook_tools(lambda: mailbox[0]) if mailbox else (
+        [] if outlook_configured() else list(archive_tools())
+    )
+    return run_agent_session(lm, tools, config)
 
 
 class Handler(BaseHTTPRequestHandler):
+    def log_request(self, code="-", size="-"):
+        # Authorization codes and state values must not appear in app logs.
+        self.log_message("%s %s %s", self.command, urlsplit(self.path).path, code)
+
+    def cookie(self, name):
+        cookies = SimpleCookie()
+        cookies.load(self.headers.get("Cookie", ""))
+        return cookies[name].value if name in cookies else None
+
+    def mailbox(self):
+        key = self.cookie("outlook")
+        entry = MAILBOXES.get(key)
+        if entry and entry[1] <= monotonic():
+            MAILBOXES.pop(key, None)
+            return None
+        return entry
+
+    def redirect(self, location, cookie=None):
+        self.send_response(303)
+        self.send_header("Location", location)
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        if cookie:
+            self.send_header("Set-Cookie", cookie + "; Path=/; HttpOnly; Secure; SameSite=Lax")
+        self.end_headers()
+
+    def connect_outlook(self):
+        if not outlook_configured():
+            self.reply(503, {"error": "Outlook integration has not been configured."})
+            return
+        state, verifier = token_urlsafe(32), token_urlsafe(48)
+        remember(PENDING, state, (verifier, monotonic() + 300))
+        params = {
+            "client_id": os.environ["OUTLOOK_CLIENT_ID"],
+            "redirect_uri": REDIRECT,
+            "response_type": "code",
+            "scope": MAIL_SCOPE,
+            "state": state,
+            "code_challenge": urlsafe_b64encode(sha256(verifier.encode()).digest()).decode().rstrip("="),
+            "code_challenge_method": "S256",
+            "prompt": "select_account",
+        }
+        self.redirect(MICROSOFT + "authorize?" + urlencode(params), f"outlook_state={state}; Max-Age=300")
+
+    def outlook_callback(self, query):
+        state = self.cookie("outlook_state")
+        params = parse_qs(query)
+        supplied = params.get("state", [""])[0]
+        pending = PENDING.pop(state, None) if state and compare_digest(state, supplied) else None
+        code = params.get("code", [""])[0]
+        if not pending or pending[1] <= monotonic() or not code:
+            self.redirect("/?outlook=failed")
+            return
+        try:
+            request = Request(MICROSOFT + "token", data=urlencode({
+                "grant_type": "authorization_code",
+                "client_id": os.environ["OUTLOOK_CLIENT_ID"],
+                "client_secret": os.environ["OUTLOOK_CLIENT_SECRET"],
+                "code": code,
+                "redirect_uri": REDIRECT,
+                "scope": MAIL_SCOPE,
+                "code_verifier": pending[0],
+            }).encode())
+            with build_opener(NoRedirect()).open(request, timeout=15) as response:
+                result = json.load(response)
+            token, lifetime = result["access_token"], int(result["expires_in"])
+        except (OSError, ValueError, KeyError, TypeError):
+            self.redirect("/?outlook=failed")
+            return
+        MAILBOXES.pop(self.cookie("outlook"), None)
+        SESSIONS.pop(self.cookie("cardinal"), None)
+        key = token_urlsafe(32)
+        remember(MAILBOXES, key, (token, monotonic() + lifetime))
+        self.redirect("/", f"outlook={key}; Max-Age={lifetime}")
+
     def authorized(self):
         password = os.environ.get("CARDINAL_WEB_PASSWORD")
         if not password and not os.environ.get("RENDER"):
@@ -75,23 +176,35 @@ class Handler(BaseHTTPRequestHandler):
         self.send_bytes(status, json.dumps(payload).encode(), "application/json", cookie)
 
     def do_GET(self):
-        if self.path == "/health":
+        url = urlsplit(self.path)
+        if url.path == "/health":
             self.reply(200, {"ok": True})
         elif not self.authorized():
             return
-        elif self.path == "/":
+        elif url.path == "/":
             self.send_bytes(200, PAGE, "text/html; charset=utf-8")
+        elif url.path == "/outlook/connect":
+            self.connect_outlook()
+        elif url.path == "/outlook/callback":
+            self.outlook_callback(url.query)
+        elif url.path == "/outlook/status":
+            self.reply(200, {"configured": outlook_configured(), "connected": bool(self.mailbox())})
         else:
             self.reply(404, {"error": "Not found."})
 
     def do_POST(self):
         if not self.authorized():
             return
-        if self.path != "/chat":
+        if self.path not in {"/chat", "/outlook/disconnect"}:
             self.reply(404, {"error": "Not found."})
             return
         if self.headers.get_content_type() != "application/json":
             self.reply(415, {"error": "Expected JSON."})
+            return
+        if self.path == "/outlook/disconnect":
+            MAILBOXES.pop(self.cookie("outlook"), None)
+            SESSIONS.pop(self.cookie("cardinal"), None)
+            self.reply(200, {"connected": False})
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -107,24 +220,22 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(400, {"error": "Enter a message between 1 and 2,000 characters."})
             return
 
-        cookies = SimpleCookie()
-        cookies.load(self.headers.get("Cookie", ""))
-        current = cookies.get("cardinal")
-        session_id = current.value if current else None
+        session_id = self.cookie("cardinal")
+        mailbox = self.mailbox()
+        mailbox_key = self.cookie("outlook") if mailbox else None
         if payload.get("restart") is True:
             SESSIONS.pop(session_id, None)
         try:
+            if session_id in SESSIONS and SESSIONS[session_id][2] != mailbox_key:
+                SESSIONS.pop(session_id)
             if session_id not in SESSIONS:
                 session_id = token_urlsafe(32)
-                SESSIONS[session_id] = (new_session(), 0)
-                if len(SESSIONS) > 16:
-                    SESSIONS.popitem(last=False)
-            session, turns = SESSIONS[session_id]
+                remember(SESSIONS, session_id, (new_session(mailbox), 0, mailbox_key))
+            session, turns, _ = SESSIONS[session_id]
             if turns >= 12:
                 self.reply(409, {"error": "Start a new conversation to continue."})
                 return
-            SESSIONS[session_id] = (session, turns + 1)
-            SESSIONS.move_to_end(session_id)
+            remember(SESSIONS, session_id, (session, turns + 1, mailbox_key))
             result = session.send(message.strip())
         except Exception:
             SESSIONS.pop(session_id, None)

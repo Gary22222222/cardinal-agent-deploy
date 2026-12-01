@@ -11,6 +11,12 @@
 </style>
 <main>
   <h1>Cardinal Agent</h1>
+  <section id="outlook" hidden aria-label="Outlook mailbox">
+    <p id="mailbox-status" role="status"></p>
+    <p>Mail is read-only. Messages selected by the agent can be sent to Lumen to answer your question.</p>
+    <a id="connect-outlook" href="/outlook/connect">Connect Outlook</a>
+    <button type="button" id="disconnect-outlook" hidden>Disconnect Outlook</button>
+  </section>
   <div id="messages" role="log" aria-label="Conversation"></div>
   <form>
     <label for="message">Message</label>
@@ -27,6 +33,28 @@
   const status = document.querySelector('#status');
   const buttons = [...form.querySelectorAll('button')];
   let restart = true;
+  const connect = document.querySelector('#connect-outlook');
+  const disconnect = document.querySelector('#disconnect-outlook');
+  async function updateOutlook() {
+    const response = await fetch('/outlook/status');
+    if (!response.ok) return;
+    const data = await response.json();
+    document.querySelector('#outlook').hidden = !data.configured;
+    connect.hidden = data.connected;
+    disconnect.hidden = !data.connected;
+    document.querySelector('#mailbox-status').textContent = data.connected
+      ? 'Outlook connected.'
+      : new URLSearchParams(location.search).has('outlook')
+        ? 'Outlook authorization failed. Try again or check your organization’s consent policy.'
+        : 'Connect a personal or school Outlook account.';
+  }
+  disconnect.onclick = async () => {
+    const response = await fetch('/outlook/disconnect', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+    if (response.ok) location.replace('/');
+  };
+  updateOutlook().catch(() => {});
   function append(text) {
     const row = document.createElement('p');
     row.textContent = text;
