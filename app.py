@@ -282,9 +282,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("Accept") == "application/x-ndjson":
                 self.start_stream(session_id)
                 streaming = True
-                result = session.send(message.strip(), on_step=self.stream_step)
+                result = session.send(message.strip(), on_step=self.stream_step, reserve_answer_turn=bool(mailbox))
             else:
-                result = session.send(message.strip())
+                result = session.send(message.strip(), reserve_answer_turn=bool(mailbox))
         except (BrokenPipeError, ConnectionResetError):
             SESSIONS.pop(session_id, None)
             return
