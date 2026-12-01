@@ -21,14 +21,6 @@
     <a id="connect-outlook" href="/outlook/connect">Connect Outlook</a>
     <button type="button" id="disconnect-outlook" hidden>Disconnect Outlook</button>
   </section>
-  <form id="digest-form" hidden>
-    <label for="digest-date">Digest date (UTC)</label>
-    <input type="date" id="digest-date" required>
-    <button type="submit">Generate daily digest</button>
-    <p id="digest-status" role="status"></p>
-    <div id="digest-result" aria-live="polite" style="white-space: pre-wrap"></div>
-  </form>
-  <div id="digest-activity"></div>
   <div id="messages" role="log" aria-label="Conversation"></div>
   <form id="chat-form">
     <label for="message">Message</label>
@@ -47,8 +39,6 @@
   let restart = true;
   const connect = document.querySelector('#connect-outlook');
   const disconnect = document.querySelector('#disconnect-outlook');
-  const digestForm = document.querySelector('#digest-form');
-  const digestDate = document.querySelector('#digest-date');
   let busy = false;
   async function runWithSteps(path, payload, container) {
     const activity = document.createElement('details');
@@ -124,30 +114,6 @@
       await reader.cancel().catch(() => {});
     }
   }
-  digestDate.value = new Date().toISOString().slice(0, 10);
-  digestForm.onsubmit = async (event) => {
-    event.preventDefault();
-    if (busy) return;
-    busy = true;
-    const button = digestForm.querySelector('button');
-    const digestStatus = document.querySelector('#digest-status');
-    const output = document.querySelector('#digest-result');
-    button.disabled = true;
-    digestStatus.textContent = 'Generating digest…';
-    output.textContent = '';
-    try {
-      const digestActivity = document.querySelector('#digest-activity');
-      digestActivity.replaceChildren();
-      const result = await runWithSteps('/outlook/digest', { date: digestDate.value }, digestActivity);
-      output.textContent = result.text;
-      digestStatus.textContent = '';
-    } catch (error) {
-      digestStatus.textContent = error.message;
-    } finally {
-      button.disabled = false;
-      busy = false;
-    }
-  };
   async function updateOutlook() {
     const response = await fetch('/outlook/status');
     if (!response.ok) return;
@@ -155,7 +121,6 @@
     document.querySelector('#outlook').hidden = !data.configured;
     connect.hidden = data.connected;
     disconnect.hidden = !data.connected;
-    digestForm.hidden = !data.connected;
     document.querySelector('#mailbox-status').textContent = data.connected
       ? 'Outlook connected.'
       : new URLSearchParams(location.search).has('outlook')
@@ -196,7 +161,7 @@
       append(turn, 'Cardinal: ' + result.text);
       status.textContent = result.status === 'done' ? '' : 'Stopped: ' + result.status;
       message.value = '';
-      restart = false;
+      if (!result.preserve_session) restart = false;
     } catch (error) {
       status.textContent = error.message;
       append(turn, 'Request failed: ' + error.message);

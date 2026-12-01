@@ -2,7 +2,7 @@
 
 from collections import OrderedDict
 from base64 import b64encode, urlsafe_b64encode
-from datetime import date
+from datetime import datetime, timezone
 from functools import lru_cache
 from hashlib import sha256
 from http.cookies import SimpleCookie
@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
 from pathlib import Path
+import re
 from secrets import compare_digest, token_urlsafe
 from time import monotonic
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -42,10 +43,27 @@ STEP_NAMES = {
     "outlook_fetch": "Fetch Outlook inbox previews",
     "digest_summary": "Classify emails and write summary",
 }
+TODAY_DIGEST = re.compile(
+    r"(?:请\s*)?(?:(?:给我|帮我|为我)\s*)?(?:生成\s*)?(?:一份\s*)?"
+    r"(?:我(?:的)?\s*)?(?:今天(?:的)?\s*)?(?:邮件\s*)?(?:每日\s*)?(?:邮件\s*)?"
+    r"(?:摘要|总结)|"
+    r"(?:请\s*)?(?:(?:帮我|给我|为我)\s*)?(?:摘要|总结)\s*(?:我\s*)?(?:今天(?:的)?\s*)?(?:我的\s*)?邮件|"
+    r"(?:please\s+)?(?:(?:give me|generate|show me)\s+)?(?:a\s+|my\s+)?"
+    r"(?:today['’]s\s+)?(?:daily\s+)?(?:email\s+)?digest",
+    re.IGNORECASE,
+)
 
 
 def outlook_configured():
     return bool(os.environ.get("OUTLOOK_CLIENT_ID") and os.environ.get("OUTLOOK_CLIENT_SECRET"))
+
+
+def digest_date_context(today):
+    return (
+        f"Today is {today} in UTC, according to the server clock. "
+        f"For today's daily digest, call daily_digest with date {today}. "
+        "Respect explicit dates. In your answer, use the date from the tool result and label it UTC."
+    )
 
 
 def remember(records, key, value):
@@ -255,7 +273,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return
-        if self.path not in {"/chat", "/outlook/disconnect", "/outlook/digest"}:
+        if self.path not in {"/chat", "/outlook/disconnect"}:
             self.reply(404, {"error": "Not found."})
             return
         if self.headers.get_content_type() != "application/json":
@@ -273,18 +291,11 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             if not isinstance(payload, dict):
                 raise ValueError("Expected an object")
-            if self.path == "/outlook/digest":
-                day = payload.get("date")
-                if not isinstance(day, str) or date.fromisoformat(day).isoformat() != day:
-                    raise ValueError("Invalid date")
-                self.send_digest(day)
-                return
             message = payload.get("message")
             if not isinstance(message, str) or not 0 < len(message.strip()) <= 2000:
                 raise ValueError("Invalid message")
         except (ValueError, UnicodeError):
-            error = "Select a valid UTC date." if self.path == "/outlook/digest" else "Enter a message between 1 and 2,000 characters."
-            self.reply(400, {"error": error})
+            self.reply(400, {"error": "Enter a message between 1 and 2,000 characters."})
             return
 
         session_id = self.cookie("cardinal")
@@ -292,6 +303,10 @@ class Handler(BaseHTTPRequestHandler):
         mailbox_key = self.cookie("outlook") if mailbox else None
         if payload.get("restart") is True:
             SESSIONS.pop(session_id, None)
+        today = datetime.now(timezone.utc).date().isoformat()
+        if TODAY_DIGEST.fullmatch(message.strip().rstrip("。.!！?？").strip()):
+            self.chat_digest(mailbox, today)
+            return
         streaming = False
         try:
             if session_id in SESSIONS and SESSIONS[session_id][2] != mailbox_key:
@@ -305,15 +320,18 @@ class Handler(BaseHTTPRequestHandler):
                 return
             remember(SESSIONS, session_id, (session, turns + 1, mailbox_key))
             start = len(session.transcript)
+            date_context = digest_date_context(today)
             if self.headers.get("Accept") == "application/x-ndjson":
                 self.start_stream(session_id)
                 streaming = True
                 result = session.send(
                     message.strip(), on_step=self.stream_step, on_tool_result=self.stream_tool_result,
-                    reserve_answer_turn=bool(mailbox),
+                    reserve_answer_turn=bool(mailbox), system_context=date_context,
                 )
             else:
-                result = session.send(message.strip(), reserve_answer_turn=bool(mailbox))
+                result = session.send(
+                    message.strip(), reserve_answer_turn=bool(mailbox), system_context=date_context,
+                )
         except (BrokenPipeError, ConnectionResetError):
             SESSIONS.pop(session_id, None)
             return
@@ -332,7 +350,6 @@ class Handler(BaseHTTPRequestHandler):
             observations = sum(event["type"] == "tool_result" for event in events)
             text = (
                 f"Chat stopped after {calls} model calls and {observations} tool results. "
-                "For a daily summary, use Generate daily digest. "
                 "For a specific question, include an email subject, reference number, or date."
             )
         answer = {"text": text, "status": result.status}
@@ -341,8 +358,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.reply(200, answer, session_id)
 
-    def send_digest(self, day):
-        mailbox = self.mailbox()
+    def chat_digest(self, mailbox, today):
         if not mailbox:
             self.reply(409, {"error": "Connect Outlook to generate a digest."})
             return
@@ -353,7 +369,7 @@ class Handler(BaseHTTPRequestHandler):
             lm = LM(cache=False, tag="private-web/outlook-digest")
             tools = outlook_tools(lambda: mailbox[0], lm, on_step=self.stream_step if streaming else None)
             digest = next(tool for tool in tools if tool.name == "daily_digest")
-            text = digest.fn(date=day)
+            text = digest.fn(date=today)
         except (BrokenPipeError, ConnectionResetError):
             return
         except Exception:
@@ -363,11 +379,11 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.reply(503, error)
             return
+        answer = {"text": text, "status": "done", "preserve_session": True}
         if streaming:
-            self.stream_event({"type": "result", "text": text, "status": "done"})
+            self.stream_event({"type": "result", **answer})
         else:
-            self.reply(200, {"text": text})
-
+            self.reply(200, answer)
 
 if __name__ == "__main__":
     host = os.environ.get("CARDINAL_HOST", "127.0.0.1")
