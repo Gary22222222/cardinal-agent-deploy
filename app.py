@@ -2,6 +2,7 @@
 
 from collections import OrderedDict
 from base64 import b64encode
+from functools import lru_cache
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -20,6 +21,18 @@ PAGE = Path(__file__).with_name("index.html").read_bytes()
 SESSIONS = OrderedDict()
 
 
+@lru_cache(maxsize=1)
+def archive_tools():
+    # Share the read-only BM25 index across sessions in this single-threaded server.
+    lm = LM(cache=False, tag="private-web/archive")
+    enabled = set()
+    if EMAILS_PATH.is_file():
+        enabled.update({"search_emails", "read_email", "email_qa", "daily_digest"})
+    if any(DOCS_DIR.glob("*.md")):
+        enabled.update({"search_docs", "read_doc"})
+    return tuple(tool for tool in session_tools(lm, None, AgentConfig()) if tool.name in enabled)
+
+
 def new_session():
     if not os.environ.get("LUMEN_API_KEY") or not (
         os.environ.get("LUMEN_MODEL") or os.environ.get("LUMEN_GRADING_MODEL")
@@ -27,13 +40,7 @@ def new_session():
         raise RuntimeError("Lumen is not configured")
     lm = LM(cache=False, tag="private-web")
     config = AgentConfig(max_turns=6, token_budget=32_000)
-    enabled = set()
-    if EMAILS_PATH.is_file():
-        enabled.update({"search_emails", "read_email", "email_qa", "daily_digest"})
-    if any(DOCS_DIR.glob("*.md")):
-        enabled.update({"search_docs", "read_doc"})
-    tools = [tool for tool in session_tools(lm, None, config) if tool.name in enabled]
-    return run_agent_session(lm, tools, config)
+    return run_agent_session(lm, list(archive_tools()), config)
 
 
 class Handler(BaseHTTPRequestHandler):

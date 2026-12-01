@@ -8,6 +8,8 @@ ENV PATH="/home/cardinal/.local/bin:${PATH}" \
 COPY --chown=cardinal pyproject.toml ./
 COPY --chown=cardinal cs329z_hw1 ./cs329z_hw1
 RUN python -m pip install --no-cache-dir .
+COPY --chown=cardinal data/download.py data/source.json ./data/
+RUN python data/download.py
 COPY --chown=cardinal app.py index.html ./
 EXPOSE 7860
 CMD ["python", "app.py"]
