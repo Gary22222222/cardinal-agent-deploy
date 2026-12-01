@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cardinal Agent</title>
+<style>
+  body { margin: 3rem auto; max-width: 44rem; padding: 0 1rem; font: 1rem/1.5 system-ui; color: #19243b; }
+  textarea { box-sizing: border-box; width: 100%; min-height: 5rem; padding: .7rem; font: inherit; }
+  button { margin-top: .6rem; padding: .5rem .9rem; font: inherit; }
+  #messages p { white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid #d6dce6; padding-bottom: 1rem; }
+</style>
+<main>
+  <h1>Cardinal Agent</h1>
+  <div id="messages" role="log" aria-label="Conversation"></div>
+  <form>
+    <label for="message">Message</label>
+    <textarea id="message" maxlength="2000" required></textarea>
+    <button type="submit">Send</button>
+    <button type="button" id="restart">New conversation</button>
+  </form>
+  <p id="status" role="status"></p>
+</main>
+<script>
+  const form = document.querySelector('form');
+  const messages = document.querySelector('#messages');
+  const message = document.querySelector('#message');
+  const status = document.querySelector('#status');
+  const buttons = [...form.querySelectorAll('button')];
+  let restart = true;
+  function append(text) {
+    const row = document.createElement('p');
+    row.textContent = text;
+    messages.append(row);
+  }
+  document.querySelector('#restart').onclick = () => {
+    restart = true;
+    messages.replaceChildren();
+    status.textContent = '';
+    message.focus();
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const text = message.value.trim();
+    if (!text) return;
+    buttons.forEach(button => { button.disabled = true; });
+    status.textContent = 'Waiting for Cardinal…';
+    try {
+      const response = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, restart }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      append('You: ' + text);
+      append('Cardinal: ' + result.text);
+      status.textContent = result.status === 'done' ? '' : 'Stopped: ' + result.status;
+      message.value = '';
+      restart = false;
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+      message.focus();
+    }
+  };
+</script>
+</html>
