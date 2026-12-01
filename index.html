@@ -146,6 +146,11 @@
     status.textContent = '';
     message.focus();
   };
+  message.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    if (!busy && message.value.trim()) form.requestSubmit();
+  });
   form.onsubmit = async (event) => {
     event.preventDefault();
     const text = message.value.trim();
