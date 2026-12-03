@@ -10,20 +10,42 @@
 .shell{height:100vh;height:100dvh;display:flex;flex-direction:column}.mast{height:64px;flex:none;background:#162f3b;color:#fff;display:flex;align-items:center;padding:0 clamp(18px,4vw,60px);gap:15px}.brand{font:600 27px Georgia,serif;letter-spacing:-1px}.product{border-left:1px solid #62747a;padding-left:15px;color:#d6e3e3;font-size:13px}.bird{position:relative;width:40px;height:38px;display:inline-block;flex:none;background:#df6955;clip-path:polygon(0 51%,34% 49%,57% 19%,58% 0,75% 16%,88% 20%,91% 33%,100% 39%,87% 43%,71% 72%,53% 83%,34% 83%,7% 99%,19% 74%)}.bird:after{content:"";position:absolute;inset:0;background:#ac392e;clip-path:polygon(7% 90%,62% 29%,42% 69%)}
 .layout{display:grid;grid-template-columns:clamp(215px,21vw,300px) minmax(0,1fr);flex:1;min-height:0}.rail{background:#edf2ef;border-right:1px solid var(--line);padding:38px clamp(18px,2.5vw,38px);overflow:auto}.rail h2,.eyebrow{font:650 11px/1.5 system-ui;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}.rail h2{margin:0 0 17px}.account{font-weight:650;display:flex;gap:10px;align-items:center}.mail-icon{font-size:22px;color:#315e6b}.state{font-size:13px;color:var(--muted);margin:6px 0 16px}.state:before{content:"";display:inline-block;border-radius:50%;width:8px;height:8px;background:#7f898c;margin-right:7px}.state[data-state="connected"]:before{background:#348368}.privacy{font-size:13px;line-height:1.55;color:var(--muted);border-top:1px solid var(--line);margin:22px 0 0;padding-top:15px}.action,.reset,.prompt{background:white;border:1px solid #b9c9c9;border-radius:7px;font-weight:600;text-decoration:none;font-size:13px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;padding:8px 14px}.action{color:var(--ink)}button:hover:not(:disabled),.action:hover{filter:brightness(.95)}.workspace{display:flex;min-height:0;min-width:0;flex-direction:column}.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px clamp(18px,4vw,56px);border-bottom:1px solid var(--line)}.bar h1{font-size:16px;margin:0}.reset{background:transparent;border-color:transparent;color:var(--muted)}.scroll{overflow:auto;min-height:0;flex:1;scrollbar-gutter:stable}.inner,.compose{width:min(100%,810px);margin:auto;padding:0 30px}.welcome{padding-top:clamp(40px,10vh,108px);padding-bottom:36px}.welcome .emblem{display:grid;place-content:center;width:61px;height:61px;background:#f4e8df;border-radius:16px}.welcome h2{font:normal clamp(38px,4.3vw,62px)/1.05 Georgia,serif;letter-spacing:-.045em;margin:20px 0 12px}.welcome p{color:var(--muted);margin:0 0 26px}.prompts{display:flex;flex-wrap:wrap;gap:9px}.prompt{gap:12px}.prompt span{color:var(--red)}article{padding:22px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.question{margin:0 0 16px auto;background:#eaf0ee;border-radius:14px 14px 3px 14px;width:fit-content;max-width:90%;padding:10px 16px;white-space:pre-wrap}.question:before{content:"You";display:block;font-size:11px;font-weight:700;color:var(--muted)}.answer{line-height:1.65}.answer>strong:first-child{display:flex;align-items:center;gap:9px;font-size:14px}.answer>strong:first-child:before{content:"C";display:grid;place-content:center;background:var(--red);color:white;font:600 15px Georgia;width:25px;height:25px;border-radius:7px}.answer h3{font:600 20px/1.25 Georgia,serif;margin:20px 0 8px}.answer h3:first-of-type{font-size:27px}.answer p,.answer ul,.answer ol{margin:8px 0}.answer li+li{margin-top:6px}.answer ul,.answer ol{padding-left:24px}.answer a{text-underline-offset:3px}.source-title{border-top:1px solid var(--line);padding-top:13px}.source-title+ul,.source-title+ol{color:#39545d;font-size:14px}.answer code{font-size:.88em;background:#e9eeed;border-radius:4px;padding:2px 5px}.activity{background:#f1f4f1;border:1px solid #d5dedd;border-radius:9px;margin:16px 0 0;padding:0 14px;font-size:14px}.activity>summary{font-weight:600;padding:10px 0}.activity ol{border-top:1px solid var(--line);margin:0;padding:8px 0 10px 26px}.activity li{padding:4px 0 4px 3px}.activity li::marker{font-size:12px;color:var(--muted)}.activity li details{font-size:13px;color:var(--muted);margin:3px 0}.activity li details div{padding-left:12px}.activity[data-state="failed"],.error{background:#fff3ef;border-color:#dbada4}.error{border-left:3px solid var(--red);padding:10px 14px}.compose{padding-top:10px;padding-bottom:max(14px,env(safe-area-inset-bottom))}.inputbox{border:1px solid #aebebd;border-radius:12px;background:#fff;box-shadow:0 3px 11px #17353b0b;padding:10px 10px 9px 14px;display:flex;align-items:flex-end;gap:10px}.inputbox:focus-within{border-color:#407783;box-shadow:0 0 0 2px #497d881c}textarea{resize:none;border:0;outline:none;flex:1;min-width:0;height:54px;background:transparent;color:var(--ink);padding:4px;font-size:16px}.send{background:var(--ink);color:white;border:0;border-radius:7px;font-weight:600;font-size:14px;padding:10px 15px}.foot{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);margin:5px 3px 0}.foot p{margin:0}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}summary{min-height:28px}
 @media(max-width:700px){.mast{height:48px}.brand{font-size:23px}.mast .bird{width:31px;height:30px}.layout{display:flex;flex-direction:column}.rail{padding:9px 16px;border-right:0;border-bottom:1px solid var(--line);flex:none}.rail h2{display:none}.accountbox{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}.account{font-size:14px}.mail-icon{font-size:16px}.state{margin:0;grid-column:1;font-size:12px}.accountbox .action{grid-column:2;grid-row:1/3}.privacy{margin:4px 0 0;padding:0;border:0;font-size:12px}.workspace{flex:1}.bar{padding:4px 16px}.inner,.compose{padding-left:16px;padding-right:16px}.welcome{padding-top:28px;padding-bottom:16px}.welcome .emblem{width:44px;height:44px;border-radius:11px}.welcome .bird{width:30px;height:30px}.welcome h2{font-size:36px;margin:14px 0 8px}.welcome p{font-size:14px;margin-bottom:14px}.prompts{gap:6px}.prompt{font-size:12px;padding:7px 10px}.compose{padding-top:6px}.hint{display:none}.question{max-width:96%}article{padding:14px 0}textarea{height:44px}.foot:has(#status:empty){display:none}}
+
+.mast { background: #fbfaf7; color: #202522; border-bottom: 1px solid #dce1db; gap: 12px; }
+.mast h1 { margin: 0 auto 0 0; font: 600 1.5rem Georgia, serif; color: #8c342b; }
+.mast details { position: relative; font-size: .85rem; }
+.mast summary { cursor: pointer; }
+#mailbox-status { color: #47564b; }
+.account-panel { position: absolute; z-index: 2; right: 0; top: 100%; width: min(245px, 72vw); padding: 14px; background: #fff; border: 1px solid #dce1db; border-radius: 10px; }
+.account-panel p { margin-bottom: 0; }
+.workspace { flex: 1; }
+.activity { margin: 0 0 18px; background: transparent; border-width: 0 0 0 2px; border-radius: 0; }
+dialog { width: min(420px, calc(100% - 32px)); padding: 24px; border: 1px solid #dce1db; border-radius: 14px; color: inherit; }
+dialog::backdrop { background: #111b1680; }
+dialog h2 { margin-top: 0; font: 600 1.55rem Georgia, serif; }
+dialog form { display: inline; }
+.dialog-primary { background: #253a31; color: white; }
+@media(max-width: 420px) { .mast { padding-inline: 12px; gap: 7px; } .mast .reset { padding-inline: 4px; } }
 </style>
 </head>
 <body><main class="shell">
-<header class="mast"><i class="bird" aria-hidden="true"></i><span class="brand">Cardinal</span><span class="product">Outlook workspace</span></header>
-<div class="layout">
-<aside class="rail" id="outlook" aria-label="Outlook mailbox"><h2>Mailbox</h2>
-<div class="accountbox"><div class="account"><span class="mail-icon" aria-hidden="true">✉</span>Microsoft Outlook</div>
-<p id="mailbox-status" role="status" class="state">Checking connection…</p>
+<header class="mast"><h1>Cardinal</h1>
+<details id="outlook"><summary>Outlook <span id="mailbox-status" role="status">Checking…</span></summary>
+<div class="account-panel">
 <a class="action" id="connect-outlook" href="/outlook/connect" hidden>Connect Outlook</a>
 <button class="action" type="button" id="disconnect-outlook" hidden>Disconnect Outlook</button>
-<button class="action" type="button" id="check-outlook" hidden>Check again</button></div>
-<p class="privacy">Read-only access. Selected messages may be sent to Lumen to answer your question.</p></aside>
-<section class="workspace" aria-label="Chat workspace"><header class="bar"><h1>Conversation</h1><button class="reset" id="restart" type="button"><span aria-hidden="true">＋&nbsp;</span> New conversation</button></header>
-<div class="scroll" id="thread"><div class="inner"><section class="welcome" id="welcome"><div class="emblem" aria-hidden="true"><i class="bird"></i></div>
+<button class="action" type="button" id="check-outlook" hidden>Check again</button>
+<p>Read-only. Cardinal uses selected messages to answer your questions.</p></div></details>
+<button class="reset" id="restart" type="button">New conversation</button></header>
+<section class="workspace" aria-label="Chat workspace">
+<dialog id="connect-dialog" aria-labelledby="connect-title">
+<h2 id="connect-title">Connect Outlook to send</h2>
+<p id="connect-help"></p>
+<a class="action dialog-primary" href="/outlook/connect">Connect Outlook</a>
+<button class="action dialog-check" type="button">Check again</button>
+<form method="dialog"><button class="reset" type="submit">Keep editing</button></form>
+</dialog>
+<div class="scroll" id="thread"><div class="inner"><section class="welcome" id="welcome">
 <h2>Your inbox, in brief.</h2><p>Ask Cardinal to summarize your mail or find the message behind a decision.</p>
 <div class="prompts"><button class="prompt" data-prompt="Summarize my inbox for today.">Summarize today <span aria-hidden="true">↗</span></button>
 <button class="prompt" data-prompt="Find the email about ">Find an email <span aria-hidden="true">↗</span></button></div></section>
@@ -31,7 +53,7 @@
 <button id="latest" type="button" class="action" hidden style="align-self:center;margin:4px">Back to latest message</button>
 <form id="chat-form" class="compose"><label class="sr" for="message">Message Cardinal</label><div class="inputbox">
 <textarea id="message" placeholder="Ask about your inbox…" maxlength="2000" required></textarea><button class="send" type="submit">Send ↑</button></div>
-<div class="foot"><p id="status" role="status"></p><span class="hint">Enter to send · Shift + Enter for a new line</span></div></form></section></div></main>
+<div class="foot"><p id="status" role="status"></p><span class="hint">Enter to send · Shift + Enter for a new line</span></div></form></section></main>
 <script>
   const form = document.querySelector('#chat-form');
   const messages = document.querySelector('#messages');
@@ -49,13 +71,31 @@
   let restart = true;
   const connect = document.querySelector('#connect-outlook');
   const disconnect = document.querySelector('#disconnect-outlook');
+  const dialog = document.querySelector('#connect-dialog');
+  const dialogLink = dialog.querySelector('.dialog-primary');
+  const dialogCheck = dialog.querySelector('.dialog-check');
+  let connection;
+  function showConnectionDialog() {
+    dialogLink.hidden = connection?.configured !== true;
+    dialogCheck.hidden = connection?.configured === false || !dialogLink.hidden;
+    dialog.querySelector('#connect-help').textContent = connection?.configured === false
+      ? 'Outlook is temporarily unavailable.'
+      : dialogLink.hidden ? 'Check your Outlook connection before sending.'
+      : 'Cardinal needs read-only access to answer questions about your mail.';
+    if (!dialog.open) dialog.showModal();
+  }
+  dialogCheck.onclick = async () => {
+    await updateOutlook();
+    if (connection?.connected) dialog.close();
+    else if (dialog.open) showConnectionDialog();
+  };
   let busy = false;
   const oauthDraftKey = 'cardinal-outlook-draft';
   try {
     message.value = sessionStorage.getItem(oauthDraftKey) || '';
     sessionStorage.removeItem(oauthDraftKey);
   } catch { /* The composer also works when browser storage is unavailable. */ }
-  connect.addEventListener('click', () => {
+  for (const link of document.querySelectorAll('a[href="/outlook/connect"]')) link.addEventListener('click', () => {
     try { sessionStorage.setItem(oauthDraftKey, message.value); }
     catch { /* Continue authorization when storage is unavailable. */ }
   });
@@ -79,6 +119,8 @@
     summary.textContent = 'Execution steps · Starting…';
     const steps = document.createElement('ol');
     steps.setAttribute('aria-live', 'polite');
+    let inspected = false;
+    activity.addEventListener('click', () => { inspected = true; });
     activity.append(summary, steps);
     container.append(activity);
     const rows = new Map();
@@ -89,6 +131,7 @@
     });
     if (!response.ok) {
       const info = await response.json().catch(() => ({}));
+      if (info.code === 'outlook_required') connection = {configured: info.configured, connected: false};
       throw new Error(info.error || `Request failed (HTTP ${response.status}).`);
     }
     if (!response.headers.get('Content-Type')?.includes('application/x-ndjson')) {
@@ -112,7 +155,7 @@
             const done = record.status === 'done';
             summary.textContent = 'Execution steps · ' + rows.size + (rows.size === 1 ? ' step' : ' steps')
               + (done ? ' · Complete' : ' · Stopped');
-            activity.open = !done;
+            if (!done || !inspected) activity.open = !done;
             activity.dataset.state = done ? 'done' : 'failed';
             return record;
           }
@@ -161,6 +204,7 @@
       const response = await fetch('/outlook/status');
       if (!response.ok) throw new Error();
       const data = await response.json();
+      connection = data;
       connect.hidden = !data.configured || data.connected;
       disconnect.hidden = !data.configured || !data.connected;
       indicator.dataset.state = data.connected ? 'connected' : 'offline';
@@ -168,6 +212,7 @@
         : data.connected ? 'Connected' : new URLSearchParams(location.search).has('outlook')
         ? 'Authorization failed. Try connecting again.' : 'Not connected';
     } catch {
+      connection = undefined;
       indicator.dataset.state = 'unknown';
       indicator.textContent = 'Could not check connection';
       connect.hidden = disconnect.hidden = true;
@@ -267,8 +312,7 @@
         answer.append(paragraph);
       }
     }
-    const trace = turn.querySelector('.activity');
-    turn.insertBefore(answer, trace);
+    turn.append(answer);
   }
   document.querySelector('#restart').onclick = () => {
     if (busy) return;
@@ -289,13 +333,17 @@
     event.preventDefault();
     const draft = message.value;
     if (!busy && draft.trim()) {
-      message.value = '';
       await submitQuestion(draft);
     }
   };
   async function submitQuestion(draft) {
     const text = draft.trim();
     if (!text || busy) return;
+    if (!connection?.connected) {
+      showConnectionDialog();
+      return;
+    }
+    if (message.value === draft) message.value = '';
     busy = true;
     buttons.forEach(button => { button.disabled = true; });
     status.textContent = 'Waiting for Cardinal…';
@@ -338,11 +386,14 @@
       retry.addEventListener('click', () => {
         if (busy) return;
         retry.disabled = true;
-        if (message.value === draft) message.value = '';
         submitQuestion(draft);
       });
       notice.append(retry);
       turn.append(notice);
+      if (connection?.connected === false) {
+        updateOutlook();
+        showConnectionDialog();
+      }
       if (follow) thread.scrollTop = thread.scrollHeight;
           else latest.hidden = false;
     } finally {

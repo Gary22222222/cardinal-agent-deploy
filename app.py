@@ -300,7 +300,11 @@ class Handler(BaseHTTPRequestHandler):
 
         session_id = self.cookie("cardinal")
         mailbox = self.mailbox()
-        mailbox_key = self.cookie("outlook") if mailbox else None
+        if not mailbox:
+            self.reply(409, {"error": "Connect Outlook before sending.", "code": "outlook_required",
+                             "configured": outlook_configured()})
+            return
+        mailbox_key = self.cookie("outlook")
         if payload.get("restart") is True:
             SESSIONS.pop(session_id, None)
         today = datetime.now(timezone.utc).date().isoformat()
