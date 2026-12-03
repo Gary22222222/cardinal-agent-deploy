@@ -1,56 +1,82 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cardinal Agent</title>
+<title>Cardinal · Outlook workspace</title>
 <style>
-  body { margin: 3rem auto; max-width: 44rem; padding: 0 1rem; font: 1rem/1.5 system-ui; color: #19243b; }
-  textarea { box-sizing: border-box; width: 100%; min-height: 5rem; padding: .7rem; font: inherit; }
-  button { margin-top: .6rem; padding: .5rem .9rem; font: inherit; }
-  #messages p { white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid #d6dce6; padding-bottom: 1rem; }
-  #messages .answer { margin: 1rem 0; padding: 1rem 1.2rem; border: 1px solid #d6dce6; border-radius: .5rem; overflow-wrap: anywhere; }
-  #messages .answer p { margin: .5rem 0; padding: 0; border: 0; }
-  .answer h3 { margin: 1rem 0 .35rem; font-size: 1.05rem; }
-  .answer ul, .answer ol { margin: .4rem 0; padding-left: 1.3rem; }
-  .answer li + li { margin-top: .35rem; }
-  .activity { margin: 1.25rem 0; padding: .8rem 1rem; border: 1px solid #d6dce6; border-radius: .5rem; }
-  .activity li { margin: .25rem 0; }
-  .activity li details { margin: .25rem 0 .5rem; color: #475569; }
-  .activity li details div { overflow-wrap: anywhere; }
+:root{color-scheme:light;--ink:#172d38;--muted:#536970;--line:#cbd6d7;--paper:#fbfcfa;--red:#ac352c;--green:#24644e;font:16px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}body{margin:0;background:var(--paper)}[hidden]{display:none!important}button,textarea,a{font:inherit}button,a,summary{touch-action:manipulation}button,summary{cursor:pointer}button{color:inherit}a{color:#145a73}button:disabled{cursor:wait;opacity:.65}:focus-visible{outline:3px solid #197795;outline-offset:3px}
+.shell{height:100vh;height:100dvh;display:flex;flex-direction:column}.mast{height:64px;flex:none;background:#162f3b;color:#fff;display:flex;align-items:center;padding:0 clamp(18px,4vw,60px);gap:15px}.brand{font:600 27px Georgia,serif;letter-spacing:-1px}.product{border-left:1px solid #62747a;padding-left:15px;color:#d6e3e3;font-size:13px}.bird{position:relative;width:40px;height:38px;display:inline-block;flex:none;background:#df6955;clip-path:polygon(0 51%,34% 49%,57% 19%,58% 0,75% 16%,88% 20%,91% 33%,100% 39%,87% 43%,71% 72%,53% 83%,34% 83%,7% 99%,19% 74%)}.bird:after{content:"";position:absolute;inset:0;background:#ac392e;clip-path:polygon(7% 90%,62% 29%,42% 69%)}
+.layout{display:grid;grid-template-columns:clamp(215px,21vw,300px) minmax(0,1fr);flex:1;min-height:0}.rail{background:#edf2ef;border-right:1px solid var(--line);padding:38px clamp(18px,2.5vw,38px);overflow:auto}.rail h2,.eyebrow{font:650 11px/1.5 system-ui;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}.rail h2{margin:0 0 17px}.account{font-weight:650;display:flex;gap:10px;align-items:center}.mail-icon{font-size:22px;color:#315e6b}.state{font-size:13px;color:var(--muted);margin:6px 0 16px}.state:before{content:"";display:inline-block;border-radius:50%;width:8px;height:8px;background:#7f898c;margin-right:7px}.state[data-state="connected"]:before{background:#348368}.privacy{font-size:13px;line-height:1.55;color:var(--muted);border-top:1px solid var(--line);margin:22px 0 0;padding-top:15px}.action,.reset,.prompt{background:white;border:1px solid #b9c9c9;border-radius:7px;font-weight:600;text-decoration:none;font-size:13px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;padding:8px 14px}.action{color:var(--ink)}button:hover:not(:disabled),.action:hover{filter:brightness(.95)}.workspace{display:flex;min-height:0;min-width:0;flex-direction:column}.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px clamp(18px,4vw,56px);border-bottom:1px solid var(--line)}.bar h1{font-size:16px;margin:0}.reset{background:transparent;border-color:transparent;color:var(--muted)}.scroll{overflow:auto;min-height:0;flex:1;scrollbar-gutter:stable}.inner,.compose{width:min(100%,810px);margin:auto;padding:0 30px}.welcome{padding-top:clamp(40px,10vh,108px);padding-bottom:36px}.welcome .emblem{display:grid;place-content:center;width:61px;height:61px;background:#f4e8df;border-radius:16px}.welcome h2{font:normal clamp(38px,4.3vw,62px)/1.05 Georgia,serif;letter-spacing:-.045em;margin:20px 0 12px}.welcome p{color:var(--muted);margin:0 0 26px}.prompts{display:flex;flex-wrap:wrap;gap:9px}.prompt{gap:12px}.prompt span{color:var(--red)}article{padding:22px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.question{margin:0 0 16px auto;background:#eaf0ee;border-radius:14px 14px 3px 14px;width:fit-content;max-width:90%;padding:10px 16px;white-space:pre-wrap}.question:before{content:"You";display:block;font-size:11px;font-weight:700;color:var(--muted)}.answer{line-height:1.65}.answer>strong:first-child{display:flex;align-items:center;gap:9px;font-size:14px}.answer>strong:first-child:before{content:"C";display:grid;place-content:center;background:var(--red);color:white;font:600 15px Georgia;width:25px;height:25px;border-radius:7px}.answer h3{font:600 20px/1.25 Georgia,serif;margin:20px 0 8px}.answer h3:first-of-type{font-size:27px}.answer p,.answer ul,.answer ol{margin:8px 0}.answer li+li{margin-top:6px}.answer ul,.answer ol{padding-left:24px}.answer a{text-underline-offset:3px}.source-title{border-top:1px solid var(--line);padding-top:13px}.source-title+ul,.source-title+ol{color:#39545d;font-size:14px}.answer code{font-size:.88em;background:#e9eeed;border-radius:4px;padding:2px 5px}.activity{background:#f1f4f1;border:1px solid #d5dedd;border-radius:9px;margin:16px 0 0;padding:0 14px;font-size:14px}.activity>summary{font-weight:600;padding:10px 0}.activity ol{border-top:1px solid var(--line);margin:0;padding:8px 0 10px 26px}.activity li{padding:4px 0 4px 3px}.activity li::marker{font-size:12px;color:var(--muted)}.activity li details{font-size:13px;color:var(--muted);margin:3px 0}.activity li details div{padding-left:12px}.activity[data-state="failed"],.error{background:#fff3ef;border-color:#dbada4}.error{border-left:3px solid var(--red);padding:10px 14px}.compose{padding-top:10px;padding-bottom:max(14px,env(safe-area-inset-bottom))}.inputbox{border:1px solid #aebebd;border-radius:12px;background:#fff;box-shadow:0 3px 11px #17353b0b;padding:10px 10px 9px 14px;display:flex;align-items:flex-end;gap:10px}.inputbox:focus-within{border-color:#407783;box-shadow:0 0 0 2px #497d881c}textarea{resize:none;border:0;outline:none;flex:1;min-width:0;height:54px;background:transparent;color:var(--ink);padding:4px;font-size:16px}.send{background:var(--ink);color:white;border:0;border-radius:7px;font-weight:600;font-size:14px;padding:10px 15px}.foot{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);margin:5px 3px 0}.foot p{margin:0}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}summary{min-height:28px}
+@media(max-width:700px){.mast{height:48px}.brand{font-size:23px}.mast .bird{width:31px;height:30px}.layout{display:flex;flex-direction:column}.rail{padding:9px 16px;border-right:0;border-bottom:1px solid var(--line);flex:none}.rail h2{display:none}.accountbox{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}.account{font-size:14px}.mail-icon{font-size:16px}.state{margin:0;grid-column:1;font-size:12px}.accountbox .action{grid-column:2;grid-row:1/3}.privacy{margin:4px 0 0;padding:0;border:0;font-size:12px}.workspace{flex:1}.bar{padding:4px 16px}.inner,.compose{padding-left:16px;padding-right:16px}.welcome{padding-top:28px;padding-bottom:16px}.welcome .emblem{width:44px;height:44px;border-radius:11px}.welcome .bird{width:30px;height:30px}.welcome h2{font-size:36px;margin:14px 0 8px}.welcome p{font-size:14px;margin-bottom:14px}.prompts{gap:6px}.prompt{font-size:12px;padding:7px 10px}.compose{padding-top:6px}.hint{display:none}.question{max-width:96%}article{padding:14px 0}textarea{height:44px}.foot:has(#status:empty){display:none}}
 </style>
-<main>
-  <h1>Cardinal Agent</h1>
-  <section id="outlook" hidden aria-label="Outlook mailbox">
-    <p id="mailbox-status" role="status"></p>
-    <p>Mail is read-only. Messages selected by the agent can be sent to Lumen to answer your question.</p>
-    <a id="connect-outlook" href="/outlook/connect">Connect Outlook</a>
-    <button type="button" id="disconnect-outlook" hidden>Disconnect Outlook</button>
-  </section>
-  <div id="messages" role="log" aria-label="Conversation"></div>
-  <form id="chat-form">
-    <label for="message">Message</label>
-    <textarea id="message" maxlength="2000" required></textarea>
-    <button type="submit">Send</button>
-    <button type="button" id="restart">New conversation</button>
-  </form>
-  <p id="status" role="status"></p>
-</main>
+</head>
+<body><main class="shell">
+<header class="mast"><i class="bird" aria-hidden="true"></i><span class="brand">Cardinal</span><span class="product">Outlook workspace</span></header>
+<div class="layout">
+<aside class="rail" id="outlook" aria-label="Outlook mailbox"><h2>Mailbox</h2>
+<div class="accountbox"><div class="account"><span class="mail-icon" aria-hidden="true">✉</span>Microsoft Outlook</div>
+<p id="mailbox-status" role="status" class="state">Checking connection…</p>
+<a class="action" id="connect-outlook" href="/outlook/connect" hidden>Connect Outlook</a>
+<button class="action" type="button" id="disconnect-outlook" hidden>Disconnect Outlook</button>
+<button class="action" type="button" id="check-outlook" hidden>Check again</button></div>
+<p class="privacy">Read-only access. Selected messages may be sent to Lumen to answer your question.</p></aside>
+<section class="workspace" aria-label="Chat workspace"><header class="bar"><h1>Conversation</h1><button class="reset" id="restart" type="button"><span aria-hidden="true">＋&nbsp;</span> New conversation</button></header>
+<div class="scroll" id="thread"><div class="inner"><section class="welcome" id="welcome"><div class="emblem" aria-hidden="true"><i class="bird"></i></div>
+<h2>Your inbox, in brief.</h2><p>Ask Cardinal to summarize your mail or find the message behind a decision.</p>
+<div class="prompts"><button class="prompt" data-prompt="Summarize my inbox for today.">Summarize today <span aria-hidden="true">↗</span></button>
+<button class="prompt" data-prompt="Find the email about ">Find an email <span aria-hidden="true">↗</span></button></div></section>
+<div id="messages" aria-label="Conversation history" role="region"></div></div></div>
+<button id="latest" type="button" class="action" hidden style="align-self:center;margin:4px">Back to latest message</button>
+<form id="chat-form" class="compose"><label class="sr" for="message">Message Cardinal</label><div class="inputbox">
+<textarea id="message" placeholder="Ask about your inbox…" maxlength="2000" required></textarea><button class="send" type="submit">Send ↑</button></div>
+<div class="foot"><p id="status" role="status"></p><span class="hint">Enter to send · Shift + Enter for a new line</span></div></form></section></div></main>
 <script>
   const form = document.querySelector('#chat-form');
   const messages = document.querySelector('#messages');
   const message = document.querySelector('#message');
   const status = document.querySelector('#status');
-  const buttons = [...form.querySelectorAll('button')];
+  const buttons = [form.querySelector('.send'), document.querySelector('#restart')];
+  const welcome = document.querySelector('#welcome');
+  const thread = document.querySelector('#thread');
+  for (const prompt of welcome.querySelectorAll('[data-prompt]')) {
+    prompt.onclick = () => {
+      if (!message.value.trim()) message.value = prompt.dataset.prompt;
+      message.focus();
+    };
+  }
   let restart = true;
   const connect = document.querySelector('#connect-outlook');
   const disconnect = document.querySelector('#disconnect-outlook');
   let busy = false;
+  const oauthDraftKey = 'cardinal-outlook-draft';
+  try {
+    message.value = sessionStorage.getItem(oauthDraftKey) || '';
+    sessionStorage.removeItem(oauthDraftKey);
+  } catch { /* The composer also works when browser storage is unavailable. */ }
+  connect.addEventListener('click', () => {
+    try { sessionStorage.setItem(oauthDraftKey, message.value); }
+    catch { /* Continue authorization when storage is unavailable. */ }
+  });
+  const latest = document.querySelector('#latest');
+  latest.onclick = () => {
+    thread.scrollTop = thread.scrollHeight;
+    message.focus({preventScroll: true});
+    latest.hidden = true;
+  };
+  thread.addEventListener('scroll', () => {
+    if (nearLatest()) latest.hidden = true;
+  });
+  function nearLatest() {
+    return thread.scrollHeight - thread.scrollTop - thread.clientHeight < 100;
+  }
   async function runWithSteps(path, payload, container) {
     const activity = document.createElement('details');
     activity.className = 'activity';
     activity.open = true;
     const summary = document.createElement('summary');
-    summary.textContent = 'Execution steps';
+    summary.textContent = 'Execution steps · Starting…';
     const steps = document.createElement('ol');
     steps.setAttribute('aria-live', 'polite');
     activity.append(summary, steps);
@@ -61,7 +87,10 @@
       headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
       body: JSON.stringify(payload),
     });
-    if (!response.ok) throw new Error((await response.json()).error);
+    if (!response.ok) {
+      const info = await response.json().catch(() => ({}));
+      throw new Error(info.error || `Request failed (HTTP ${response.status}).`);
+    }
     if (!response.headers.get('Content-Type')?.includes('application/x-ndjson')) {
       activity.remove();
       return response.json();
@@ -80,11 +109,14 @@
           const record = JSON.parse(line);
           if (record.type === 'error') throw new Error(record.error);
           if (record.type === 'result') {
-            const row = document.createElement('li');
-            row.textContent = record.status === 'done' ? 'Completed' : 'Stopped: ' + record.status;
-            steps.append(row);
+            const done = record.status === 'done';
+            summary.textContent = 'Execution steps · ' + rows.size + (rows.size === 1 ? ' step' : ' steps')
+              + (done ? ' · Complete' : ' · Stopped');
+            activity.open = !done;
+            activity.dataset.state = done ? 'done' : 'failed';
             return record;
           }
+          const follow = nearLatest();
           const key = JSON.stringify([record.turn, record.label]);
           if (record.type === 'tool_detail') {
             const row = rows.get(key);
@@ -99,6 +131,8 @@
               details.append(line);
             }
             row.append(details);
+            if (follow) thread.scrollTop = thread.scrollHeight;
+          else latest.hidden = false;
             continue;
           }
           if (record.type !== 'step') continue;
@@ -107,52 +141,90 @@
           const prefix = record.turn ? 'Turn ' + record.turn + ' · ' : '';
           const state = { running: 'Running…', ok: 'Done', invalid: 'Invalid reply', tool_error: 'Tool error',
             invalid_args: 'Invalid arguments', unknown_tool: 'Unknown tool', denied: 'Denied' };
-          row.textContent = prefix + record.label + ' · ' + (state[record.status] ?? record.status);
+          let description = row.querySelector('span');
+          if (!description) { description = document.createElement('span'); row.prepend(description); }
+          description.textContent = prefix + record.label + ' · ' + (state[record.status] ?? record.status);
+          summary.textContent = 'Execution steps · ' + record.label;
+          if (follow) thread.scrollTop = thread.scrollHeight;
+          else latest.hidden = false;
         }
       }
-    } catch (error) {
-      const row = document.createElement('li');
-      row.textContent = 'Execution stopped before completion.';
-      steps.append(row);
-      throw error;
     } finally {
       await reader.cancel().catch(() => {});
     }
   }
   async function updateOutlook() {
-    const response = await fetch('/outlook/status');
-    if (!response.ok) return;
-    const data = await response.json();
-    document.querySelector('#outlook').hidden = !data.configured;
-    connect.hidden = data.connected;
-    disconnect.hidden = !data.connected;
-    document.querySelector('#mailbox-status').textContent = data.connected
-      ? 'Outlook connected.'
-      : new URLSearchParams(location.search).has('outlook')
-        ? 'Outlook authorization failed. Try again or check your organization’s consent policy.'
-        : 'Connect a personal or school Outlook account.';
+    const indicator = document.querySelector('#mailbox-status');
+    const retry = document.querySelector('#check-outlook');
+    retry.hidden = true;
+    try {
+      const response = await fetch('/outlook/status');
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      connect.hidden = !data.configured || data.connected;
+      disconnect.hidden = !data.configured || !data.connected;
+      indicator.dataset.state = data.connected ? 'connected' : 'offline';
+      indicator.textContent = !data.configured ? 'Mailbox access unavailable'
+        : data.connected ? 'Connected' : new URLSearchParams(location.search).has('outlook')
+        ? 'Authorization failed. Try connecting again.' : 'Not connected';
+    } catch {
+      indicator.dataset.state = 'unknown';
+      indicator.textContent = 'Could not check connection';
+      connect.hidden = disconnect.hidden = true;
+      retry.hidden = false;
+    }
   }
+  document.querySelector('#check-outlook').onclick = updateOutlook;
   disconnect.onclick = async () => {
-    const response = await fetch('/outlook/disconnect', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
-    });
-    if (response.ok) location.replace('/');
+    disconnect.disabled = true;
+    try {
+      const response = await fetch('/outlook/disconnect', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      });
+      if (!response.ok) throw new Error();
+      location.replace('/');
+    } catch {
+      document.querySelector('#mailbox-status').textContent = 'Disconnect failed. Try again.';
+      disconnect.disabled = false;
+    }
   };
-  updateOutlook().catch(() => {});
+  updateOutlook();
   function append(container, text) {
     const row = document.createElement('p');
     row.textContent = text;
     container.append(row);
+    return row;
   }
   function appendInline(node, text) {
-    for (const part of text.split(/(\*\*[^*]+\*\*)/g)) {
+    const tokens = /(\*\*[^*]+\*\*|\[[^\]\n]+\]\(https?:\/\/(?:[^\s()]|\([^\s()]*\))+\)|https?:\/\/[^\s<>\])]+|`[^`]+`|\bem-\d+\b)/gi;
+    for (const part of text.split(tokens)) {
       if (part.startsWith('**') && part.endsWith('**')) {
         const strong = document.createElement('strong');
-        strong.textContent = part.slice(2, -2);
+        appendInline(strong, part.slice(2, -2));
         node.append(strong);
-      } else {
-        node.append(document.createTextNode(part));
+        continue;
       }
+      const link = /^\[([^\]]+)\]\((https?:\/\/.+)\)$/i.exec(part);
+      if (link || /^https?:\/\//i.test(part)) {
+        try {
+          const url = new URL(link ? link[2] : part);
+          if (url.protocol === 'https:' && !url.username && !url.password &&
+              /^(?:outlook\.(?:office(?:365)?\.com|live\.com)|outlook\.cloud\.microsoft)$/i.test(url.hostname)) {
+            const anchor = document.createElement('a');
+            anchor.href = url.href;
+            anchor.textContent = link ? link[1] : 'Open message in Outlook';
+            anchor.target = '_blank';
+            anchor.rel = 'noopener noreferrer';
+            node.append(anchor);
+            continue;
+          }
+        } catch { /* Preserve malformed citations as text. */ }
+      }
+      if (/^em-\d+$/i.test(part) || part.startsWith('`') && part.endsWith('`')) {
+        const code = document.createElement('code');
+        code.textContent = part.replace(/^`|`$/g, '');
+        node.append(code);
+      } else node.append(document.createTextNode(part));
     }
   }
   function appendAnswer(turn, text) {
@@ -165,16 +237,15 @@
     const lines = text.trim().split(/\r?\n/);
     const heading = /^(?:#{1,6}\s+(.+)|\*\*([^*]+)\*\*)$/;
     let list = null;
-    for (const [index, source] of lines.entries()) {
+    for (const source of lines) {
       const line = source.trim();
       if (!line) { list = null; continue; }
       const title = heading.exec(line);
       if (title) {
         list = null;
-        const next = lines.slice(index + 1).find((item) => item.trim());
-        if (!next || heading.test(next.trim())) continue;
         const node = document.createElement('h3');
         appendInline(node, title[1] ?? title[2]);
+        if (/^(sources?|references?|citations?|来源|引用)[:：]?$/i.test(node.textContent)) node.className = 'source-title';
         answer.append(node);
         continue;
       }
@@ -196,12 +267,16 @@
         answer.append(paragraph);
       }
     }
-    turn.append(answer);
+    const trace = turn.querySelector('.activity');
+    turn.insertBefore(answer, trace);
   }
   document.querySelector('#restart').onclick = () => {
     if (busy) return;
     restart = true;
     messages.replaceChildren();
+    welcome.hidden = false;
+    thread.scrollTop = 0;
+    latest.hidden = true;
     status.textContent = '';
     message.focus();
   };
@@ -213,29 +288,69 @@
   form.onsubmit = async (event) => {
     event.preventDefault();
     const draft = message.value;
+    if (!busy && draft.trim()) {
+      message.value = '';
+      await submitQuestion(draft);
+    }
+  };
+  async function submitQuestion(draft) {
     const text = draft.trim();
     if (!text || busy) return;
     busy = true;
-    message.value = '';
     buttons.forEach(button => { button.disabled = true; });
     status.textContent = 'Waiting for Cardinal…';
     const turn = document.createElement('article');
     messages.append(turn);
-    append(turn, 'You: ' + text);
+    welcome.hidden = true;
+    append(turn, text).className = 'question';
+    thread.scrollTop = thread.scrollHeight;
     try {
       const result = await runWithSteps('/chat', { message: text, restart }, turn);
+      const nearEnd = nearLatest();
       appendAnswer(turn, result.text);
+      if (nearEnd) turn.scrollIntoView({ block: 'start' });
+      else latest.hidden = false;
       status.textContent = result.status === 'done' ? '' : 'Stopped: ' + result.status;
       if (!result.preserve_session) restart = false;
     } catch (error) {
-      if (!message.value) message.value = draft;
-      status.textContent = error.message;
-      append(turn, 'Request failed: ' + error.message);
+      const follow = nearLatest();
+      const restored = !message.value;
+      if (restored) message.value = draft;
+      status.textContent = '';
+      const trace = turn.querySelector('.activity');
+      let failedStep = '';
+      if (trace) {
+        trace.open = true;
+        trace.dataset.state = 'failed';
+        const last = [...trace.querySelectorAll('li > span')].pop();
+        if (last) failedStep = ' Last step: ' + last.textContent + '.';
+        trace.querySelector('summary').textContent = 'Execution steps';
+      }
+      const notice = document.createElement('div');
+      notice.className = 'error';
+      const explanation = append(notice, 'Request failed: ' + error.message + failedStep
+        + (restored ? ' Your question is back in the composer.' : ' Your current draft is unchanged.'));
+      explanation.setAttribute('role', 'alert');
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'action';
+      retry.textContent = 'Retry original question';
+      retry.addEventListener('click', () => {
+        if (busy) return;
+        retry.disabled = true;
+        if (message.value === draft) message.value = '';
+        submitQuestion(draft);
+      });
+      notice.append(retry);
+      turn.append(notice);
+      if (follow) thread.scrollTop = thread.scrollHeight;
+          else latest.hidden = false;
     } finally {
       busy = false;
       buttons.forEach(button => { button.disabled = false; });
-      message.focus();
+      if (document.activeElement === document.body || document.activeElement === form.querySelector('.send')) message.focus({preventScroll:true});
     }
-  };
+  }
 </script>
+</body>
 </html>
