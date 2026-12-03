@@ -34,6 +34,7 @@ dialog form { display: inline; }
 .history { width: 224px; flex: none; overflow: auto; padding: 14px; background: #f5f5ef; border-right: 1px solid #dce1db; }
 .history summary { font-weight: 600; }
 .history-list { display: grid; gap: 8px; padding: 8px 0; }
+.history-list:empty { display: none; }
 .history-row { display: flex; gap: 4px; }
 .history-row button:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; text-align: left; }
 .history-row [aria-current="true"] { background: #e4ece6; }
@@ -41,7 +42,89 @@ dialog form { display: inline; }
   .history-layout { flex-direction: column; }
   .history { width: auto; max-height: 30dvh; padding: 5px 16px; border-right: 0; border-bottom: 1px solid #dce1db; }
 }
+
+.inputbox {
+  align-items: center;
+  gap: 8px;
+  padding: 6px 7px 6px 14px;
+  border-radius: 22px;
+}
+.inputbox:focus-within {
+  border-color: #53776b;
+  box-shadow: 0 0 0 2px #53776b26;
+}
+.inputbox textarea {
+  padding: 9px 0;
+  line-height: 24px;
+}
+.inputbox textarea:focus-visible {
+  outline: none;
+}
+.inputbox .send {
+  flex: none;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  white-space: nowrap;
+}
+.inputbox .send:focus-visible {
+  outline-offset: 2px;
+}
+
+.theme-toggle {
+  flex: none; width: 32px; height: 40px; padding: 0; border: 0;
+  border-radius: 8px; background: transparent; color: inherit; font-size: 18px;
+}
+@media (max-width: 420px) {
+  .theme-toggle { width: 28px; }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #ecefe9;
+  --muted: #b6c2ba;
+  --line: #46554d;
+  --paper: #171e1a;
+  --red: #f2a596;
+}
+[data-theme="dark"] .mast,
+[data-theme="dark"] .history {
+  background: #1c2520; color: var(--ink); border-color: var(--line);
+}
+[data-theme="dark"] .mast h1 { color: var(--red); }
+[data-theme="dark"] .mast .reset,
+[data-theme="dark"] .mast summary,
+[data-theme="dark"] #mailbox-status { color: var(--muted); }
+[data-theme="dark"] .action,
+[data-theme="dark"] .prompt,
+[data-theme="dark"] .account-panel,
+[data-theme="dark"] .inputbox,
+[data-theme="dark"] dialog {
+  background: #242f28; color: var(--ink); border-color: var(--line);
+}
+[data-theme="dark"] .inputbox:focus-within {
+  border-color: #9dc1ad; box-shadow: 0 0 0 2px #9dc1ad38;
+}
+[data-theme="dark"] .send,
+[data-theme="dark"] .dialog-primary { background: #c5ddd0; color: #16261d; }
+[data-theme="dark"] .question,
+[data-theme="dark"] .answer code,
+[data-theme="dark"] .history-row [aria-current="true"] { background: #2c3a31; }
+[data-theme="dark"] .answer > strong:first-child::before { color: #34211e; }
+[data-theme="dark"] .answer a { color: #a4d7e9; }
+[data-theme="dark"] .source-title + ul,
+[data-theme="dark"] .source-title + ol { color: var(--muted); }
+[data-theme="dark"] .activity[data-state="failed"],
+[data-theme="dark"] .error { background: #3a2925; border-color: #b9796a; }
+[data-theme="dark"] :focus-visible { outline-color: #a4d7e9; }
 </style>
+<script>
+  try {
+    const preference = localStorage.getItem('cardinal-theme');
+    if (preference === 'light' || preference === 'dark') document.documentElement.dataset.theme = preference;
+  } catch { /* Theme switching remains available without storage. */ }
+</script>
 </head>
 <body><main class="shell">
 <header class="mast"><h1>Cardinal</h1>
@@ -51,7 +134,8 @@ dialog form { display: inline; }
 <button class="action" type="button" id="disconnect-outlook" hidden>Disconnect Outlook</button>
 <button class="action" type="button" id="check-outlook" hidden>Check again</button>
 <p>Read-only. Cardinal uses selected messages to answer your questions.</p></div></details>
-<button class="reset" id="restart" type="button">New conversation</button></header>
+<button class="reset" id="restart" type="button">New conversation</button>
+<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><span aria-hidden="true">☾</span></button></header>
 <div class="history-layout">
 <aside id="history" class="history" aria-label="Saved conversations" hidden>
 <details id="history-panel"><summary>Conversations</summary>
@@ -74,6 +158,23 @@ dialog form { display: inline; }
 <textarea id="message" placeholder="Ask about your inbox…" maxlength="2000" required></textarea><button class="send" type="submit">Send ↑</button></div>
 <div class="foot"><p id="status" role="status"></p><span class="hint">Enter to send · Shift + Enter for a new line</span></div></form></section></div></main>
 <script>
+  const themeToggle = document.querySelector('#theme-toggle');
+  function updateThemeToggle() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const label = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    themeToggle.setAttribute('aria-label', label);
+    themeToggle.title = label;
+    themeToggle.firstElementChild.textContent = dark ? '☀' : '☾';
+  }
+  themeToggle.onclick = () => {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('cardinal-theme', root.dataset.theme); }
+    catch { /* Keep the selected theme for this page. */ }
+    updateThemeToggle();
+  };
+  updateThemeToggle();
+
   const form = document.querySelector('#chat-form');
   const messages = document.querySelector('#messages');
   const message = document.querySelector('#message');
@@ -165,7 +266,6 @@ dialog form { display: inline; }
       row.append(open, remove);
       historyList.append(row);
     }
-    if (!saved.length) historyList.textContent = 'No saved conversations yet.';
   }
 
   function loadHistory(scope) {
