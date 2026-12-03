@@ -9,7 +9,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from cs329z_hw1.cardinal import cardinal_spec
 from cs329z_hw1.pipelines.daily_digest import summarize_day
-from cs329z_hw1.types import LMCallable
+from cs329z_hw1.types import LMCallable, ToolSpec
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -78,18 +78,41 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_
             "web_url": item.get("webLink"),
         }, ensure_ascii=False)
 
-    def daily_digest(date_string: str) -> str:
+    def inbox_day(date_string, fields, limit):
         day = date.fromisoformat(date_string)
         next_day = day + timedelta(days=1)
+        return get("mailFolders/inbox/messages", {
+            "$filter": f"receivedDateTime ge {day}T00:00:00Z and receivedDateTime lt {next_day}T00:00:00Z",
+            "$orderby": "receivedDateTime desc",
+            "$select": fields,
+            "$top": limit,
+        })
+
+    def list_inbox(date: str) -> str:
+        limit = 20
+        results = inbox_day(date, "id,subject,receivedDateTime,from,webLink", limit)
+        items = results.get("value", [])
+        return json.dumps({
+            "date": date, "timezone": "UTC",
+            "has_more": bool(results.get("@odata.nextLink") or len(items) > limit),
+            "messages": [
+                {
+                    "email_id": item["id"],
+                    "subject": item.get("subject"),
+                    "received_at": item.get("receivedDateTime"),
+                    "from": ((item.get("from") or {}).get("emailAddress") or {}).get("address"),
+                    "web_url": item.get("webLink"),
+                }
+                for item in items[:limit]
+            ],
+        }, ensure_ascii=False)
+
+    def daily_digest(date_string: str) -> str:
+        day = date.fromisoformat(date_string)
         limit = 20
         if on_step is not None:
             on_step("outlook_fetch", "running")
-        results = get("mailFolders/inbox/messages", {
-            "$filter": f"receivedDateTime ge {day}T00:00:00Z and receivedDateTime lt {next_day}T00:00:00Z",
-            "$orderby": "receivedDateTime desc",
-            "$select": "id,conversationId,subject,receivedDateTime,from,toRecipients,bodyPreview",
-            "$top": limit,
-        })
+        results = inbox_day(date_string, "id,conversationId,subject,receivedDateTime,from,toRecipients,bodyPreview", limit)
         if on_step is not None:
             on_step("outlook_fetch", "ok")
         items = results.get("value", [])
@@ -119,6 +142,21 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_
         return f"{scope}\n\n{digest}"
 
     return [
+        ToolSpec(
+            name="list_inbox",
+            description="List inbox emails for a UTC date, including mail that requires no action. "
+            "For a follow-up asking what emails were included in a daily digest, use its date. "
+            "Use the server's UTC date when the user asks about today or no earlier date is available. "
+            "Report when more messages are available.",
+            parameters={
+                "type": "object",
+                "properties": {"date": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$"}},
+                "required": ["date"],
+                "additionalProperties": False,
+            },
+            fn=list_inbox,
+            read_only=True,
+        ),
         cardinal_spec(
             "search_emails",
             "For each search, use exactly one distinctive term in its original wording: "

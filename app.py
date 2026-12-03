@@ -33,6 +33,7 @@ MICROSOFT = "https://login.microsoftonline.com/common/oauth2/v2.0/"
 MAIL_SCOPE = "https://graph.microsoft.com/Mail.Read"
 REDIRECT = "https://cardinal-agent-deploy.onrender.com/outlook/callback"
 STEP_NAMES = {
+    "list_inbox": "List inbox emails",
     "model": "Model call",
     "search_emails": "Search emails",
     "read_email": "Read email",
@@ -62,7 +63,9 @@ def digest_date_context(today):
     return (
         f"Today is {today} in UTC, according to the server clock. "
         f"For today's daily digest, call daily_digest with date {today}. "
-        "Respect explicit dates. In your answer, use the date from the tool result and label it UTC."
+        "Respect explicit dates. In your answer, use the date from the tool result and label it UTC. "
+        "If the user asks what emails were received or included in the digest, use list_inbox when available. "
+        "Use the digest's date if it appears in the conversation; otherwise use today's UTC date."
     )
 
 
