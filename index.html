@@ -29,6 +29,18 @@ dialog h2 { margin-top: 0; font: 600 1.55rem Georgia, serif; }
 dialog form { display: inline; }
 .dialog-primary { background: #253a31; color: white; }
 @media(max-width: 420px) { .mast { padding-inline: 12px; gap: 7px; } .mast h1 { font-size: 1.25rem; } .mast summary, .mast .reset { padding-inline: 2px; font-size: 12px; } }
+
+.history-layout { display: flex; flex: 1; min-height: 0; }
+.history { width: 224px; flex: none; overflow: auto; padding: 14px; background: #f5f5ef; border-right: 1px solid #dce1db; }
+.history summary { font-weight: 600; }
+.history-list { display: grid; gap: 8px; padding: 8px 0; }
+.history-row { display: flex; gap: 4px; }
+.history-row button:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; text-align: left; }
+.history-row [aria-current="true"] { background: #e4ece6; }
+@media(max-width: 700px) {
+  .history-layout { flex-direction: column; }
+  .history { width: auto; max-height: 30dvh; padding: 5px 16px; border-right: 0; border-bottom: 1px solid #dce1db; }
+}
 </style>
 </head>
 <body><main class="shell">
@@ -40,6 +52,10 @@ dialog form { display: inline; }
 <button class="action" type="button" id="check-outlook" hidden>Check again</button>
 <p>Read-only. Cardinal uses selected messages to answer your questions.</p></div></details>
 <button class="reset" id="restart" type="button">New conversation</button></header>
+<div class="history-layout">
+<aside id="history" class="history" aria-label="Saved conversations" hidden>
+<details id="history-panel"><summary>Conversations</summary>
+<div class="history-list"></div></details></aside>
 <section class="workspace" aria-label="Chat workspace">
 <dialog id="connect-dialog" aria-labelledby="connect-title">
 <h2 id="connect-title">Connect Outlook to send</h2>
@@ -56,7 +72,7 @@ dialog form { display: inline; }
 <button id="latest" type="button" class="action" hidden style="align-self:center;margin:4px">Back to latest message</button>
 <form id="chat-form" class="compose"><label class="sr" for="message">Message Cardinal</label><div class="inputbox">
 <textarea id="message" placeholder="Ask about your inbox…" maxlength="2000" required></textarea><button class="send" type="submit">Send ↑</button></div>
-<div class="foot"><p id="status" role="status"></p><span class="hint">Enter to send · Shift + Enter for a new line</span></div></form></section></main>
+<div class="foot"><p id="status" role="status"></p><span class="hint">Enter to send · Shift + Enter for a new line</span></div></form></section></div></main>
 <script>
   const form = document.querySelector('#chat-form');
   const messages = document.querySelector('#messages');
@@ -72,6 +88,107 @@ dialog form { display: inline; }
     };
   }
   let restart = true;
+  const history = document.querySelector('#history');
+  const historyList = history.querySelector('.history-list');
+  document.querySelector('#history-panel').open = matchMedia('(min-width: 701px)').matches;
+  let historyKey;
+  let saved = [];
+  let active = null;
+
+  function writeHistory() {
+    try { localStorage.setItem(historyKey, JSON.stringify(saved)); }
+    catch { status.textContent = 'Conversation history could not be saved on this device.'; }
+  }
+
+  function openSaved(entry) {
+    active = entry;
+    restart = true;
+    messages.replaceChildren();
+    welcome.hidden = Boolean(entry);
+    latest.hidden = true;
+    for (const item of entry?.turns ?? []) {
+      const turn = document.createElement('article');
+      messages.append(turn);
+      append(turn, item.question).className = 'question';
+      if (item.steps?.length) {
+        const trace = document.createElement('details');
+        trace.className = 'activity';
+        const label = document.createElement('summary');
+        label.textContent = 'Execution steps';
+        trace.append(label);
+        const list = document.createElement('ol');
+        for (const step of item.steps) {
+          const row = document.createElement('li');
+          row.textContent = step;
+          list.append(row);
+        }
+        trace.append(list);
+        turn.append(trace);
+      }
+      if (typeof item.answer === 'string') appendAnswer(turn, item.answer);
+      if (item.error) append(turn, item.error).className = 'error';
+    }
+    status.textContent = entry ? 'Saved conversation. Your next question starts a fresh context.' : '';
+    drawHistory();
+    thread.scrollTop = 0;
+  }
+
+  function drawHistory() {
+    historyList.replaceChildren();
+    for (const entry of saved) {
+      const row = document.createElement('div');
+      row.className = 'history-row';
+      const open = document.createElement('button');
+      open.className = 'action';
+      open.type = 'button';
+      open.textContent = entry.title;
+      open.title = entry.title;
+      open.setAttribute('aria-current', String(entry === active));
+      open.onclick = () => {
+        if (busy) return;
+        if (entry !== active) openSaved(entry);
+        message.focus({preventScroll:true});
+      };
+      const remove = document.createElement('button');
+      remove.className = 'action';
+      remove.type = 'button';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', 'Delete conversation: ' + entry.title);
+      remove.onclick = () => {
+        if (busy || !confirm('Delete this saved conversation?')) return;
+        saved = saved.filter(candidate => candidate !== entry);
+        writeHistory();
+        if (entry === active) openSaved(null);
+        else drawHistory();
+        message.focus({preventScroll:true});
+      };
+      row.append(open, remove);
+      historyList.append(row);
+    }
+    if (!saved.length) historyList.textContent = 'No saved conversations yet.';
+  }
+
+  function loadHistory(scope) {
+    const key = scope ? 'cardinal-history:' + scope : undefined;
+    if (key === historyKey) return;
+    historyKey = key;
+    history.hidden = !key;
+    try { saved = key ? JSON.parse(localStorage.getItem(key) || '[]') : []; }
+    catch { saved = []; }
+    openSaved(null);
+  }
+
+  function rememberTurn(question, turn, answer, error) {
+    if (!historyKey) return;
+    if (!active) {
+      active = {title: question.slice(0, 100), turns: []};
+      saved.unshift(active);
+    }
+    const steps = [...turn.querySelectorAll('.activity li')].map(row => row.innerText || row.textContent);
+    active.turns.push({question, steps, answer, error});
+    writeHistory();
+    drawHistory();
+  }
   const connect = document.querySelector('#connect-outlook');
   const disconnect = document.querySelector('#disconnect-outlook');
   const dialog = document.querySelector('#connect-dialog');
@@ -208,6 +325,7 @@ dialog form { display: inline; }
       if (!response.ok) throw new Error();
       const data = await response.json();
       connection = data;
+      loadHistory(data.connected ? data.history_scope : undefined);
       connect.hidden = !data.configured || data.connected;
       disconnect.hidden = !data.configured || !data.connected;
       indicator.dataset.state = data.connected ? 'connected' : 'offline';
@@ -319,12 +437,7 @@ dialog form { display: inline; }
   }
   document.querySelector('#restart').onclick = () => {
     if (busy) return;
-    restart = true;
-    messages.replaceChildren();
-    welcome.hidden = false;
-    thread.scrollTop = 0;
-    latest.hidden = true;
-    status.textContent = '';
+    openSaved(null);
     message.focus();
   };
   message.addEventListener('keydown', (event) => {
@@ -359,6 +472,7 @@ dialog form { display: inline; }
       const result = await runWithSteps('/chat', { message: text, restart }, turn);
       const nearEnd = nearLatest();
       appendAnswer(turn, result.text);
+      rememberTurn(text, turn, result.text);
       if (nearEnd) turn.scrollIntoView({ block: 'start' });
       else latest.hidden = false;
       status.textContent = result.status === 'done' ? '' : 'Stopped: ' + result.status;
@@ -393,6 +507,7 @@ dialog form { display: inline; }
       });
       notice.append(retry);
       turn.append(notice);
+      rememberTurn(text, turn, undefined, explanation.textContent);
       if (connection?.connected === false) {
         updateOutlook();
         showConnectionDialog();

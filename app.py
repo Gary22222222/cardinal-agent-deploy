@@ -269,7 +269,10 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/outlook/callback":
             self.outlook_callback(url.query)
         elif url.path == "/outlook/status":
-            self.reply(200, {"configured": outlook_configured(), "connected": bool(self.mailbox())})
+            mailbox = self.mailbox()
+            history_scope = sha256(("history:" + self.cookie("outlook")).encode()).hexdigest() if mailbox else None
+            self.reply(200, {"configured": outlook_configured(), "connected": bool(mailbox),
+                             "history_scope": history_scope})
         else:
             self.reply(404, {"error": "Not found."})
 
