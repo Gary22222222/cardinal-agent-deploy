@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from datetime import date, timedelta
+from html.parser import HTMLParser
 import json
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
@@ -10,6 +11,45 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from cs329z_hw1.cardinal import cardinal_spec
 from cs329z_hw1.pipelines.daily_digest import summarize_day
 from cs329z_hw1.types import LMCallable, ToolSpec
+
+
+class _MailText(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style", "head"}:
+            self.hidden += 1
+        elif not self.hidden and tag in {"br", "p", "div", "li", "tr"}:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in {"script", "style", "head"} and self.hidden:
+            self.hidden -= 1
+        elif not self.hidden and tag in {"p", "div", "li", "tr"}:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def _digest_body(item):
+    body = item.get("body") or {}
+    text = body.get("content") or ""
+    if body.get("contentType", "").casefold() == "html":
+        parser = _MailText()
+        parser.feed(text)
+        parser.close()
+        text = "".join(parser.parts)
+    text = text.strip()
+    if not text:
+        return "[Full body unavailable; preview only]\n" + (item.get("bodyPreview") or ""), "preview"
+    if len(text) > 4000:
+        return text[:2500] + "\n[Body excerpt omitted]\n" + text[-1500:], "excerpt"
+    return text, "full"
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -112,12 +152,16 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_
         limit = 20
         if on_step is not None:
             on_step("outlook_fetch", "running")
-        results = inbox_day(date_string, "id,conversationId,subject,receivedDateTime,from,toRecipients,bodyPreview", limit)
+        results = inbox_day(date_string, "id,conversationId,subject,receivedDateTime,from,toRecipients,body,bodyPreview", limit)
         if on_step is not None:
             on_step("outlook_fetch", "ok")
         items = results.get("value", [])
-        emails = [
-            {
+        emails = []
+        coverage = {"full": 0, "excerpt": 0, "preview": 0}
+        for item in items[:limit]:
+            body, quality = _digest_body(item)
+            coverage[quality] += 1
+            emails.append({
                 "id": item["id"],
                 "thread_id": item.get("conversationId") or item["id"],
                 "reply_to": None,
@@ -125,13 +169,16 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_
                 "date": item["receivedDateTime"],
                 "from": ((item.get("from") or {}).get("emailAddress") or {}).get("address", ""),
                 "to": [recipient["emailAddress"]["address"] for recipient in item.get("toRecipients", [])],
-                "body": item.get("bodyPreview") or "",
-            }
-            for item in items[:limit]
-        ]
+                "body": body,
+            })
         if not emails:
             return f"No Outlook inbox messages were found for {day} (UTC)."
-        scope = f"Outlook inbox · {day} (UTC) · {len(emails)} message previews."
+        scope = f"Outlook inbox · {day} (UTC) · {len(emails)} messages."
+        if coverage["excerpt"] or coverage["preview"]:
+            scope += (
+                f" Body coverage: {coverage['full']} full, {coverage['excerpt']} excerpted, "
+                f"{coverage['preview']} preview only."
+            )
         if results.get("@odata.nextLink") or len(items) > limit:
             scope += " Outlook has additional results for this date that were excluded."
         if on_step is not None:
@@ -193,7 +240,7 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_
         ),
         cardinal_spec(
             "daily_digest",
-            "Summarize up to 20 Outlook inbox message previews for a YYYY-MM-DD date in UTC. "
+            "Summarize up to 20 Outlook inbox messages for a YYYY-MM-DD date in UTC using their bodies when available. "
             "Preserve the coverage note in your reply.",
             lambda date: daily_digest(date),
         ),
