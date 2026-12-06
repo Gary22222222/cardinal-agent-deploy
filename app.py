@@ -41,7 +41,7 @@ STEP_NAMES = {
     "daily_digest": "Generate daily digest",
     "search_docs": "Search documents",
     "read_doc": "Read document",
-    "outlook_fetch": "Fetch Outlook inbox messages",
+    "outlook_fetch": "Fetch Outlook inbox previews",
     "digest_summary": "Classify emails and write summary",
 }
 TODAY_DIGEST = re.compile(
