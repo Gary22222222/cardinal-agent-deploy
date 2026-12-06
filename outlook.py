@@ -183,7 +183,7 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_
             scope += " Outlook has additional results for this date that were excluded."
         if on_step is not None:
             on_step("digest_summary", "running")
-        digest = summarize_day(emails, digest_lm)
+        digest = summarize_day(emails, digest_lm, fixed_sections=True)
         if on_step is not None:
             on_step("digest_summary", "ok")
         return f"{scope}\n\n{digest}"

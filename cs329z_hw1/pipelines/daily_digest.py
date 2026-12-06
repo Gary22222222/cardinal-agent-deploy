@@ -28,7 +28,7 @@ unless the email makes a separate concrete request. A notification that
 someone sent a message does not itself establish a requested action."""
 
 
-def summarize_day(emails: list[Email], lm: LMCallable) -> str:
+def summarize_day(emails: list[Email], lm: LMCallable, *, fixed_sections: bool = False) -> str:
     """Classify emails concurrently and make one call to write the digest."""
     if not emails:
         return ""
@@ -36,6 +36,25 @@ def summarize_day(emails: list[Email], lm: LMCallable) -> str:
     classify = partial(classify_priority, lm=lm)
     with ThreadPoolExecutor(max_workers=5) as pool:
         labels = list(pool.map(classify, emails))
+
+    if fixed_sections:
+        sections = []
+        for category, title in (("urgent", "Urgent"), ("normal", "Normal")):
+            matches = [(email, label) for email, label in zip(emails, labels)
+                       if label["category"] == category]
+            shown = matches if category == "urgent" else matches[:2]
+            if shown:
+                bullets = [
+                    f"- **{' '.join(email['subject'].split()) or '(No subject)'}**: "
+                    f"{' '.join(label['reason'].split())}"
+                    for email, label in shown
+                ]
+                if len(matches) > len(shown):
+                    bullets.append(f"- {len(matches) - len(shown)} more normal messages.")
+                sections.append(f"### {title}\n" + "\n".join(bullets))
+        if any(label["category"] == "unknown" for label in labels):
+            sections.append("Some messages could not be classified.")
+        return "\n\n".join(sections) or "No emails need your attention today."
 
     urgent = []
     normal = []
