@@ -4,6 +4,8 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from html.parser import HTMLParser
 import json
+import os
+from time import perf_counter
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -57,7 +59,8 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_step=None):
+def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_step=None,
+                  digest_cache=None, on_digest=None):
     """Bind tools to one browser user's delegated access token."""
     opener = build_opener(NoRedirect())
 
@@ -148,6 +151,7 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_
         }, ensure_ascii=False)
 
     def daily_digest(date_string: str) -> str:
+        started = perf_counter()
         day = date.fromisoformat(date_string)
         limit = 20
         if on_step is not None:
@@ -185,7 +189,14 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_
             scope += " Outlook has additional results for this date that were excluded."
         if on_step is not None:
             on_step("digest_summary", "running")
-        digest = summarize_inbox(emails, digest_lm)
+        def progress(done, total, text):
+            on_digest({"type": "digest_progress", "done": done, "total": total,
+                       "elapsed_ms": round((perf_counter() - started) * 1000), "text": text})
+
+        size = os.getenv("OUTLOOK_DIGEST_BATCH_SIZE", "1")
+        digest = summarize_inbox(emails, digest_lm, cache=digest_cache,
+                                 batch_size=int(size) if size in {"1", "2", "4", "5"} else 1,
+                                 on_progress=progress if on_digest else None)
         if on_step is not None:
             on_step("digest_summary", "ok")
         return f"{scope}\n\n{digest}"

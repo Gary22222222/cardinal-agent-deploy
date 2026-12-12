@@ -359,6 +359,8 @@ dialog form { display: inline; }
       return response.json();
     }
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    const preview = document.createElement('div');
+    preview.className = 'digest-preview';
     let pending = '';
     try {
       while (true) {
@@ -370,6 +372,17 @@ dialog form { display: inline; }
         for (const line of lines) {
           if (!line) continue;
           const record = JSON.parse(line);
+          if (record.type === 'digest_progress') {
+            const note = document.createElement('p');
+            note.setAttribute('role', 'status');
+            note.textContent = 'Draft · ' + record.done + '/' + record.total + ' messages analyzed · '
+              + (record.elapsed_ms / 1000).toFixed(1) + 's · '
+              + (record.done === record.total ? 'Checking revisions…' : 'Awaiting remaining messages…');
+            preview.replaceChildren(note);
+            if (record.text) appendAnswer(preview, record.text);
+            if (!preview.isConnected) container.append(preview);
+            continue;
+          }
           if (record.type === 'error') throw new Error(record.error);
           if (record.type === 'result') {
             const done = record.status === 'done';
@@ -413,6 +426,7 @@ dialog form { display: inline; }
         }
       }
     } finally {
+      preview.remove();
       await reader.cancel().catch(() => {});
     }
   }

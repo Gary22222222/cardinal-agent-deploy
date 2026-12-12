@@ -276,6 +276,8 @@ class LM:
         self.output_tokens = 0
         self.cost_usd = 0.0
         self.seconds = 0.0
+        from threading import Lock
+        self._client_lock = Lock()
         self._client = None
 
     # -- public API -------------------------------------------------------
@@ -371,7 +373,12 @@ class LM:
                 "Raise the cap in .env if you mean to continue."
             )
 
-    def _complete(self, messages: list[Message]) -> tuple[str, dict]:
+    def prepare_client(self) -> None:
+        """Initialize once on the caller thread before parallel requests."""
+        with self._client_lock:
+            self._initialize_client()
+
+    def _initialize_client(self):
         if self._client is None:
             from openai import OpenAI
 
@@ -389,6 +396,9 @@ class LM:
                 timeout=120,
                 default_headers=None if lumen else {"X-Title": "CS329Z HW1"},
             )
+
+    def _complete(self, messages: list[Message]) -> tuple[str, dict]:
+        self.prepare_client()
         kwargs: dict = {
             "model": self.model,
             "messages": messages,

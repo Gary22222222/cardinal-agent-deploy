@@ -1,6 +1,7 @@
 """Small private web entry point for the original Cardinal session."""
 
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from base64 import b64encode, urlsafe_b64encode
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -28,6 +29,7 @@ from cs329z_hw1.types import AgentConfig
 PAGE = Path(__file__).with_name("index.html").read_bytes()
 SESSIONS = OrderedDict()
 MAILBOXES = OrderedDict()
+WARMUP = ThreadPoolExecutor(max_workers=1)
 PENDING = OrderedDict()
 MICROSOFT = "https://login.microsoftonline.com/common/oauth2/v2.0/"
 MAIL_SCOPE = "https://graph.microsoft.com/Mail.Read"
@@ -95,7 +97,7 @@ def new_session(mailbox=None):
         raise RuntimeError("Lumen is not configured")
     lm = LM(cache=False, tag="private-web")
     config = AgentConfig(max_turns=8 if mailbox else 6, token_budget=32_000)
-    tools = outlook_tools(lambda: mailbox[0], LM(cache=False, tag="private-web/outlook-digest")) if mailbox else (
+    tools = outlook_tools(lambda: mailbox[0], mailbox[2], digest_cache=mailbox[3]) if mailbox else (
         [] if outlook_configured() else list(archive_tools())
     )
     return run_agent_session(lm, tools, config)
@@ -175,7 +177,11 @@ class Handler(BaseHTTPRequestHandler):
         MAILBOXES.pop(self.cookie("outlook"), None)
         SESSIONS.pop(self.cookie("cardinal"), None)
         key = token_urlsafe(32)
-        remember(MAILBOXES, key, (token, monotonic() + lifetime))
+        # Never share extracted facts or the digest client across Outlook logins.
+        digest_lm = LM(cache=False, tag="private-web/outlook-digest")
+        # No inference or inbox access. The first request retries failed initialization.
+        WARMUP.submit(digest_lm.prepare_client)
+        remember(MAILBOXES, key, (token, monotonic() + lifetime, digest_lm, {}))
         self.redirect("/", f"outlook={key}; Max-Age={lifetime}")
 
     def authorized(self):
@@ -259,7 +265,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         if url.path == "/health":
-            self.reply(200, {"ok": True})
+            self.reply(200, {"ok": True, "digest_version": "stream-v1"})
         elif not self.authorized():
             return
         elif url.path == "/":
@@ -376,8 +382,9 @@ class Handler(BaseHTTPRequestHandler):
         if streaming:
             self.start_stream()
         try:
-            lm = LM(cache=False, tag="private-web/outlook-digest")
-            tools = outlook_tools(lambda: mailbox[0], lm, on_step=self.stream_step if streaming else None)
+            tools = outlook_tools(lambda: mailbox[0], mailbox[2], digest_cache=mailbox[3],
+                                  on_digest=self.stream_event if streaming else None,
+                                  on_step=self.stream_step if streaming else None)
             digest = next(tool for tool in tools if tool.name == "daily_digest")
             text = digest.fn(date=today)
         except (BrokenPipeError, ConnectionResetError):
