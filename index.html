@@ -533,6 +533,23 @@ dialog form { display: inline; }
         answer.append(paragraph);
       }
     }
+    if (text.startsWith('Outlook inbox ')) {
+      for (const header of answer.querySelectorAll('h3')) {
+        const group = /^(Normal|Important|Low priority) \(\d+\)$/.exec(header.textContent);
+        const items = header.nextElementSibling;
+        if (!group || items?.localName !== 'ul') continue;
+        const keep = group[1] === 'Low priority' ? 0 : group[1] === 'Important' ? 5 : 3;
+        if (items.children.length <= keep) continue;
+        const more = document.createElement('details');
+        const toggle = document.createElement('summary');
+        toggle.textContent = keep ? 'Show more (' + (items.children.length - keep) + ')' : header.textContent;
+        const rest = document.createElement('ul');
+        rest.append(...Array.from(items.children).slice(keep));
+        more.append(toggle, rest);
+        items.after(more);
+        if (!keep) { header.remove(); items.remove(); }
+      }
+    }
     turn.append(answer);
   }
   document.querySelector('#restart').onclick = () => {

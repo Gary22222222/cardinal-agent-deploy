@@ -9,7 +9,7 @@ from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from cs329z_hw1.cardinal import cardinal_spec
-from cs329z_hw1.pipelines.daily_digest import summarize_day
+from cs329z_hw1.pipelines.outlook_digest import summarize_inbox
 from cs329z_hw1.types import LMCallable, ToolSpec
 
 
@@ -152,7 +152,7 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_
         limit = 20
         if on_step is not None:
             on_step("outlook_fetch", "running")
-        results = inbox_day(date_string, "id,conversationId,subject,receivedDateTime,from,toRecipients,body,bodyPreview", limit)
+        results = inbox_day(date_string, "id,conversationId,subject,receivedDateTime,from,toRecipients,body,bodyPreview,webLink", limit)
         if on_step is not None:
             on_step("outlook_fetch", "ok")
         items = results.get("value", [])
@@ -170,6 +170,8 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_
                 "from": ((item.get("from") or {}).get("emailAddress") or {}).get("address", ""),
                 "to": [recipient["emailAddress"]["address"] for recipient in item.get("toRecipients", [])],
                 "body": body,
+                "coverage": quality,
+                "url": item.get("webLink"),
             })
         if not emails:
             return f"No Outlook inbox messages were found for {day} (UTC)."
@@ -183,7 +185,7 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_
             scope += " Outlook has additional results for this date that were excluded."
         if on_step is not None:
             on_step("digest_summary", "running")
-        digest = summarize_day(emails, digest_lm, fixed_sections=True)
+        digest = summarize_inbox(emails, digest_lm)
         if on_step is not None:
             on_step("digest_summary", "ok")
         return f"{scope}\n\n{digest}"
@@ -241,7 +243,7 @@ def outlook_tools(access_token: Callable[[], str], digest_lm: LMCallable, *, on_
         cardinal_spec(
             "daily_digest",
             "Summarize up to 20 Outlook inbox messages for a YYYY-MM-DD date in UTC using their bodies when available. "
-            "Preserve the coverage note in your reply.",
+            "Preserve coverage, source links, sections and uncertainties. Never upgrade urgency or invent actions.",
             lambda date: daily_digest(date),
         ),
     ]
